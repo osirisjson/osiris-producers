@@ -83,6 +83,7 @@ osirisjson-producer cisco apic -h sandboxapicdc.cisco.com --insecure --purpose a
 | **HPE Aruba Networking Central** | Network | [Available](https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central) |
 | **HPE Aruba AOS** | Network | Planned |
 | **MikroTik RouterOS** | Network | Planned |
+| **Teltonika RUTOS** | Network | Planned |
 | **Nokia SR** | Network | Planned |
 | **SONiC** | Network | Planned |
 | **Ubiquiti UniFi (ui.com)** | Network | Planned |
