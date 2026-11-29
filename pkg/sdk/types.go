@@ -109,6 +109,7 @@ type Provider struct {
 	Account      string `json:"account,omitempty"`
 	Tenant       string `json:"tenant,omitempty"`
 	Type         string `json:"type,omitempty"`
+	Model        string `json:"model,omitempty"`
 	Region       string `json:"region,omitempty"`
 	Zone         string `json:"zone,omitempty"`
 	Subscription string `json:"subscription,omitempty"`
