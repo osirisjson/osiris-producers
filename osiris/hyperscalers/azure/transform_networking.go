@@ -36,6 +36,7 @@ package azure
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"go.osirisjson.org/producers/pkg/sdk"
@@ -960,7 +961,12 @@ func TransformVNetPeerings(peerings []VNetPeering, vnetIDMap map[string]string) 
 	var stubs []sdk.Resource
 	seen := map[string]bool{}
 	stubSeen := map[string]bool{}
-	for _, p := range peerings {
+	// Peerings arrive in collection order, which varies between runs.
+	// Process them by ARM ID so that, when both sides of a link are in
+	// the document, the same side always yields the connection.
+	ordered := append([]VNetPeering(nil), peerings...)
+	sort.SliceStable(ordered, func(i, j int) bool { return armKey(ordered[i].ID) < armKey(ordered[j].ID) })
+	for _, p := range ordered {
 		sourceID, ok := armLookup(vnetIDMap, p.VNetID())
 		if !ok {
 			continue

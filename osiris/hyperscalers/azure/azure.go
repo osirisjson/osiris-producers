@@ -40,6 +40,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -692,6 +693,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 	for reg := range regionSet {
 		regions = append(regions, reg)
 	}
+	sort.Strings(regions)
 
 	// Build scope name: the subscription display name
 	// The subscription ID is already carried in scope.subscriptions,

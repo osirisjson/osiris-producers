@@ -8,6 +8,7 @@
 package azure
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -3047,5 +3048,35 @@ func TestProviderAccountCanonicalCase(t *testing.T) {
 	}
 	if p.NativeID != arm {
 		t.Errorf("native_id must keep the ARM ID as returned, got %q", p.NativeID)
+	}
+}
+
+// TestTransformVNetPeeringsOrderIndependent checks that when both
+// sides of a peering are in the document, the emitted connection does
+// not depend on the order the peerings were collected in.
+func TestTransformVNetPeeringsOrderIndependent(t *testing.T) {
+	const base = "/subscriptions/00000000-0000-4000-8000-000000001111/resourceGroups/LAB-RG-NET/providers/Microsoft.Network/virtualNetworks/"
+	vnetIDMap := map[string]string{
+		base + "LAB-HUB-VNET":   "azure::" + base + "LAB-HUB-VNET",
+		base + "LAB-SPOKE-VNET": "azure::" + base + "LAB-SPOKE-VNET",
+	}
+	hubSide := VNetPeering{
+		ID: base + "LAB-HUB-VNET/virtualNetworkPeerings/LAB-HUB-TO-SPOKE", Name: "LAB-HUB-TO-SPOKE",
+		RemoteVirtualNetwork: &azVNetRef{ID: base + "LAB-SPOKE-VNET"}, PeeringState: "Connected", AllowGatewayTransit: true,
+	}
+	spokeSide := VNetPeering{
+		ID: base + "LAB-SPOKE-VNET/virtualNetworkPeerings/LAB-SPOKE-TO-HUB", Name: "LAB-SPOKE-TO-HUB",
+		RemoteVirtualNetwork: &azVNetRef{ID: base + "LAB-HUB-VNET"}, PeeringState: "Connected", UseRemoteGateways: true,
+	}
+	a, _ := TransformVNetPeerings([]VNetPeering{hubSide, spokeSide}, vnetIDMap)
+	b, _ := TransformVNetPeerings([]VNetPeering{spokeSide, hubSide}, vnetIDMap)
+	if len(a) != 1 || len(b) != 1 {
+		t.Fatalf("want one connection per order, got %d and %d", len(a), len(b))
+	}
+	if !reflect.DeepEqual(a[0], b[0]) {
+		t.Errorf("connection depends on collection order:\n%+v\n%+v", a[0], b[0])
+	}
+	if a[0].Name != "LAB-HUB-TO-SPOKE" {
+		t.Errorf("want the lowest ARM ID side, got %q", a[0].Name)
 	}
 }
