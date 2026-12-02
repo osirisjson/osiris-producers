@@ -1,391 +1,506 @@
-// transform_switches.go - Switch, interface, VLAN, LAG, stack
-// and VSX transforms.
+// transform_switches.go - Switch, interface, VLAN, LAG, stack and VSX
+// transforms.
+//
+// Stack handling: for a stack, the interfaces and hardware endpoints
+// answer only on the conductor and return every member's records, each
+// carrying its own serialNumber. Interfaces are therefore owned by the
+// member named in the record (never by the conductor that was queried)
+// and the interface index is qualified by owner serial so two members
+// ports with the same name can never be confused.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
 
 	"go.osirisjson.org/producers/pkg/sdk"
 )
 
-// TransformSwitches converts Aruba Central switches into OSIRIS
-// network.switch resources. Returns the resources and a
-// serial -> resourceID map used to wire sub-resources (interfaces,
-// VLANs, stacks, VSX peers) back to their switch.
-func TransformSwitches(switches []Switch) ([]sdk.Resource, map[string]string) {
-	var resources []sdk.Resource
-	idMap := make(map[string]string, len(switches))
-
-	for _, sw := range switches {
-		if sw.SerialNumber == "" {
-			continue
-		}
-		id := resourceID(sw.SerialNumber)
-		idMap[sw.SerialNumber] = id
-
-		prov := provider(sw.SerialNumber, sw.Model, sw.FirmwareVersion, sw.SiteName)
-		r, err := sdk.NewResource(id, "network.switch", prov)
-		if err != nil {
-			continue
-		}
-		r.Name = sw.DeviceName
-		r.Status = mapDeviceStatus(sw.Status)
-		r.State = sw.Status
-
-		props := map[string]any{}
-		setIfNotEmpty(props, "site_id", sw.SiteID)
-		setIfNotEmpty(props, "ipv4", sdk.NormalizeIP(sw.IPv4))
-		setIfNotEmpty(props, "ipv6", sdk.NormalizeIP(sw.IPv6))
-		setIfNotEmpty(props, "mac_address", sdk.NormalizeMAC(sw.MACAddress))
-		setIfNotEmpty(props, "public_ip", sw.PublicIP)
-		setIfNotEmpty(props, "switch_role", sw.SwitchRole)
-		setIfNotEmpty(props, "switch_type", sw.SwitchType)
-		setIfNotEmpty(props, "deployment", sw.Deployment)
-		setIfNotEmpty(props, "stack_id", sw.StackID)
-		if sw.UptimeInMillis > 0 {
-			props["uptime_seconds"] = sw.UptimeInMillis / 1000
-		}
-		if ts := epochMillisToRFC3339(sw.LastSeenAt); ts != "" {
-			props["last_seen_at"] = ts
-		}
-		if len(sw.SwitchTrends) > 0 {
-			t := sw.SwitchTrends[0]
-			props["cpu_utilization_pct"] = t.CPUUtilization
-			props["memory_utilization_pct"] = t.MemoryUtilization
-			if t.PowerConsumption > 0 {
-				props["power_consumption_watts"] = t.PowerConsumption
-			}
-			if t.SystemTemperature > 0 {
-				props["system_temperature"] = t.SystemTemperature
-			}
-		}
-		r.Properties = props
-
-		resources = append(resources, r)
+// TransformSwitch converts an Aruba Central switch into an OSIRIS JSON
+// network.switch resource.
+func (m *mapper) TransformSwitch(sw Switch) (sdk.Resource, bool) {
+	if sw.SerialNumber == "" {
+		return sdk.Resource{}, false
 	}
+	prov := m.deviceProvider(sw.SerialNumber, sw.Type, sw.Model, sw.FirmwareVersion, sw.SiteName)
+	r, err := sdk.NewResource(m.deviceID(sw.SerialNumber), "network.switch", prov)
+	if err != nil {
+		return sdk.Resource{}, false
+	}
+	r.Name = sw.DeviceName
+	r.Status = mapDeviceStatus(sw.Status)
+	r.State = sw.Status
 
-	return resources, idMap
+	props := map[string]any{"serial_number": sw.SerialNumber}
+	setIfNotEmpty(props, "site_id", sw.SiteID)
+	setIfNotEmpty(props, "ipv4", sdk.NormalizeIP(sw.IPv4))
+	setIfNotEmpty(props, "ipv6", sdk.NormalizeIP(sw.IPv6))
+	setIfNotEmpty(props, "mac_address", sdk.NormalizeMAC(sw.MACAddress))
+	setIfNotEmpty(props, "public_ip", sdk.NormalizeIP(sw.PublicIP))
+	setIfNotEmpty(props, "switch_role", sw.SwitchRole)
+	setIfNotEmpty(props, "switch_type", sw.SwitchType)
+	setIfNotEmpty(props, "deployment", sw.Deployment)
+	setIfNotEmpty(props, "stack_id", sw.StackID)
+	setIfNotEmpty(props, "part_number", sw.JNumber)
+	if sw.UptimeInMillis > 0 {
+		props["uptime_seconds"] = sw.UptimeInMillis / 1000
+	}
+	if ts := epochMillisToRFC3339(sw.LastSeenAt); ts != "" {
+		props["last_seen_at"] = ts
+	}
+	if len(sw.SwitchTrends) > 0 {
+		t := sw.SwitchTrends[0]
+		setIfPresent(props, "cpu_utilization_pct", t.CPUUtilization)
+		setIfPresent(props, "memory_utilization_pct", t.MemoryUtilization)
+		setIfPresent(props, "power_consumption_watts", t.PowerConsumption)
+		setIfPresent(props, "system_temperature_celsius", t.SystemTemperature)
+	}
+	r.Properties = props
+	return r, true
 }
 
-// TransformSwitchInterfaces converts a switch's interfaces into OSIRIS
-// network.interface resources plus "contains" connections from
-// the switch. Returns the resources, connections and an interface
-// name -> resourceID map used to wire VLANs and LAGs.
-//
-// Each interface is wired to its own switch resource (resolved from
-// iface.SerialNumber via switchIDMap, falling back to defaultSerial
-// when that field is empty), not necessarily to the switch the query
-// was made against: for a switch stack,
-// /switches/{conductorSerial}/interfaces returns every physical
-// member's interfaces in one response.
-func TransformSwitchInterfaces(switchIDMap map[string]string, defaultSerial string, ifaces []SwitchInterface) ([]sdk.Resource, []sdk.Connection, map[string]string) {
-	var resources []sdk.Resource
-	var connections []sdk.Connection
-	nameToID := make(map[string]string, len(ifaces))
+// interfaceIndex resolves port names to interface resource IDs,
+// qualified by owner serial. A name reported for a stack member is
+// also searched on its stack mates (a conductor reports the ports of
+// the whole stack) and resolves only when exactly one mate owns it.
+// byName serves one query response: it holds the names that are
+// unique in that response, for VLAN and LAG membership.
+type interfaceIndex struct {
+	byOwner map[string]map[string]string
+	mates   map[string][]string
+	byName  map[string]string
+	dupName map[string]bool
+}
 
+func newInterfaceIndex() *interfaceIndex {
+	return &interfaceIndex{byOwner: map[string]map[string]string{}, mates: map[string][]string{}, byName: map[string]string{}, dupName: map[string]bool{}}
+}
+
+func (x *interfaceIndex) add(owner, name, id string) {
+	if x.byOwner[owner] == nil {
+		x.byOwner[owner] = map[string]string{}
+	}
+	x.byOwner[owner][name] = id
+	if prev, ok := x.byName[name]; ok && prev != id {
+		x.dupName[name] = true
+		delete(x.byName, name)
+		return
+	}
+	if !x.dupName[name] {
+		x.byName[name] = id
+	}
+}
+
+// merge copies the owner-qualified entries of a query index into x.
+func (x *interfaceIndex) merge(q *interfaceIndex) {
+	for owner, names := range q.byOwner {
+		for name, id := range names {
+			if x.byOwner[owner] == nil {
+				x.byOwner[owner] = map[string]string{}
+			}
+			x.byOwner[owner][name] = id
+		}
+	}
+}
+
+// setStack records the members of one stack as mates of each other.
+func (x *interfaceIndex) setStack(members []string) {
+	for _, m := range members {
+		x.mates[m] = members
+	}
+}
+
+// lookup resolves a port name reported for owner: the owner's own port,
+// else the single stack mate owning that name. With owner "" it uses
+// the names unique in the query response.
+func (x *interfaceIndex) lookup(owner, name string) (string, bool) {
+	if owner == "" {
+		id, ok := x.byName[name]
+		return id, ok
+	}
+	if id, ok := x.byOwner[owner][name]; ok {
+		return id, true
+	}
+	found := ""
+	for _, mate := range x.mates[owner] {
+		if id, ok := x.byOwner[mate][name]; ok && mate != owner {
+			if found != "" {
+				return "", false
+			}
+			found = id
+		}
+	}
+	return found, found != ""
+}
+
+// TransformSwitchInterfaces converts the interfaces returned by one
+// switch query into network.interface resources and "contains"
+// connections from their owning switch. inSite reports whether a
+// serial is a switch of the document. Records without a name or whose
+// owner is not a switch of the document are counted in skipped.
+func (m *mapper) TransformSwitchInterfaces(queried string, ifaces []SwitchInterface, inSite func(string) bool, idx *interfaceIndex) (res []sdk.Resource, conns []sdk.Connection, skipped int) {
 	for _, iface := range ifaces {
-		if iface.Name == "" {
+		owner := firstNonEmpty(iface.SerialNumber, queried)
+		if iface.Name == "" || !inSite(owner) {
+			skipped++
 			continue
 		}
-		serial := iface.SerialNumber
-		if serial == "" {
-			serial = defaultSerial
-		}
-		switchID, ok := switchIDMap[serial]
-		if !ok {
-			continue
-		}
-
-		id := resourceID(fmt.Sprintf("%s/interface/%s", serial, iface.Name))
-		nameToID[iface.Name] = id
-
-		prov := sdk.Provider{Name: providerName, NativeID: serial, Source: providerSource}
-		r, err := sdk.NewResource(id, "network.interface", prov)
+		id := m.id(owner, "interface", iface.Name)
+		r, err := sdk.NewResource(id, "network.interface", m.provider(iface.ID))
 		if err != nil {
+			skipped++
 			continue
 		}
 		r.Name = iface.Name
 		r.Description = iface.Description
-		r.Status = mapDeviceStatus(iface.Status)
+		r.Status = mapDeviceStatus(firstNonEmpty(iface.Status, iface.OperStatus))
 
-		props := map[string]any{}
+		props := map[string]any{"device_serial": owner}
+		setIfNotEmpty(props, "alias", iface.Alias)
 		setIfNotEmpty(props, "admin_status", iface.AdminStatus)
 		setIfNotEmpty(props, "oper_status", iface.OperStatus)
 		setIfNotEmpty(props, "connector", iface.Connector)
 		setIfNotEmpty(props, "duplex", iface.Duplex)
-		setIfPositive(props, "speed_mbps", iface.Speed)
-		setIfPositive(props, "mtu", iface.MTU)
+		setIfPresent(props, "speed_mbps", iface.Speed)
+		setIfPresent(props, "mtu", iface.MTU)
 		setIfNotEmpty(props, "ipv4", sdk.NormalizeIP(iface.IPv4))
-		setIfPositive(props, "native_vlan", iface.NativeVlan)
+		setIfPresent(props, "native_vlan", iface.NativeVlan)
 		if len(iface.AllowedVlans) > 0 {
 			props["allowed_vlans"] = iface.AllowedVlans
 		}
 		setIfNotEmpty(props, "lag", iface.Lag)
 		setIfNotEmpty(props, "module", iface.Module)
 		setIfNotEmpty(props, "poe_status", iface.PoEStatus)
+		setIfNotEmpty(props, "poe_class", iface.PoEClass)
 		r.Properties = props
 
-		resources = append(resources, r)
-
-		canonicalKey := sdk.ConnectionCanonicalKey(sdk.ConnectionIDInput{
-			Type:      "contains",
-			Direction: "forward",
-			Source:    switchID,
-			Target:    id,
-		})
-		connID := sdk.BuildConnectionID(canonicalKey, 16)
-		conn, err := sdk.NewConnection(connID, "contains", switchID, id)
-		if err != nil {
-			continue
-		}
-		conn.Name = fmt.Sprintf("%s -> %s", serial, iface.Name)
-		_ = conn.SetDirection("forward")
-		connections = append(connections, conn)
+		idx.add(owner, iface.Name, id)
+		res = append(res, r)
+		conns = append(conns, containsConnection(m.deviceID(owner), id, fmt.Sprintf("%s -> %s", owner, iface.Name)))
 	}
-
-	return resources, connections, nameToID
+	return res, conns, skipped
 }
 
-// TransformSwitchVLANs converts a switch's VLANs into OSIRIS
-// network.vlan groups, with member interfaces resolved via ifNameToID.
-func TransformSwitchVLANs(serial string, vlans []SwitchVLAN, ifNameToID map[string]string) []sdk.Group {
-	var groups []sdk.Group
+// portRangePattern matches a port range whose ends share every
+// segment but the last, e.g. "1/1/1-1/1/10".
+var portRangePattern = regexp.MustCompile(`^((?:\d+/)+)(\d+)-((?:\d+/)+)(\d+)$`)
+
+// maxRangePorts bounds the expansion of one port range.
+const maxRangePorts = 1024
+
+// expandPortNames expands port ranges into their port names any other
+// name is returned unchanged.
+func expandPortNames(names []string) []string {
+	var out []string
+	for _, n := range names {
+		m := portRangePattern.FindStringSubmatch(strings.TrimSpace(n))
+		if m == nil || m[1] != m[3] {
+			out = append(out, n)
+			continue
+		}
+		lo, errLo := strconv.Atoi(m[2])
+		hi, errHi := strconv.Atoi(m[4])
+		if errLo != nil || errHi != nil || lo > hi || hi-lo >= maxRangePorts {
+			out = append(out, n)
+			continue
+		}
+		for i := lo; i <= hi; i++ {
+			out = append(out, m[1]+strconv.Itoa(i))
+		}
+	}
+	return out
+}
+
+// lagRefPattern matches a LAG reference in a VLAN port list and
+// lagRangePattern a LAG range ("lag1-lag8").
+var (
+	lagRefPattern   = regexp.MustCompile(`(?i)^lag\d+$`)
+	lagRangePattern = regexp.MustCompile(`(?i)^lag(\d+)-lag(\d+)$`)
+)
+
+// splitPortRefs separates the LAG references of a VLAN port list
+// (single or ranges, normalized to lowercase) from its port names and
+// drops the "Unassigned" placeholder.
+func splitPortRefs(lists ...[]string) (ports []string, lags []string) {
+	seen := map[string]bool{}
+	for _, l := range lists {
+		for _, n := range l {
+			n = strings.TrimSpace(n)
+			switch {
+			case n == "" || strings.EqualFold(n, "Unassigned"):
+			case lagRefPattern.MatchString(n):
+				if ref := strings.ToLower(n); !seen[ref] {
+					seen[ref] = true
+					lags = append(lags, ref)
+				}
+			case lagRangePattern.MatchString(n):
+				m := lagRangePattern.FindStringSubmatch(n)
+				lo, _ := strconv.Atoi(m[1])
+				hi, _ := strconv.Atoi(m[2])
+				if lo > hi || hi-lo >= maxRangePorts {
+					ports = append(ports, n)
+					continue
+				}
+				for i := lo; i <= hi; i++ {
+					if ref := "lag" + strconv.Itoa(i); !seen[ref] {
+						seen[ref] = true
+						lags = append(lags, ref)
+					}
+				}
+			default:
+				ports = append(ports, n)
+			}
+		}
+	}
+	slices.SortFunc(lags, compareLAGRefs)
+	return ports, lags
+}
+
+// compareLAGRefs orders LAG references by number ("lag2" before
+// "lag10").
+func compareLAGRefs(a, b string) int {
+	na, _ := strconv.Atoi(a[3:])
+	nb, _ := strconv.Atoi(b[3:])
+	if na != nb {
+		return na - nb
+	}
+	return strings.Compare(a, b)
+}
+
+// resolvePorts maps port names (ranges expanded) to interface IDs
+// through idx and returns the resolved IDs and the number of names that
+// did not resolve.
+func resolvePorts(idx *interfaceIndex, owner string, lists ...[]string) ([]string, int) {
+	var ids []string
+	unresolved := 0
+	seen := map[string]bool{}
+	for _, names := range lists {
+		for _, n := range expandPortNames(names) {
+			if seen[n] {
+				continue
+			}
+			seen[n] = true
+			if id, ok := idx.lookup(owner, n); ok {
+				ids = append(ids, id)
+			} else {
+				unresolved++
+			}
+		}
+	}
+	return ids, unresolved
+}
+
+// TransformSwitchVLANs converts a switch's VLANs into network.vlan
+// groups bounded by the queried switch and the VLAN number. Tagged and
+// untagged port lists are kept as properties, members are the resolved
+// interfaces and unresolved_ports counts names with no interface.
+func (m *mapper) TransformSwitchVLANs(serial string, vlans []SwitchVLAN, idx *interfaceIndex) (groups []sdk.Group, skipped int) {
 	for _, v := range vlans {
-		if v.ID == "" {
+		num, ok := vlanNumber(v.ID)
+		if !ok {
+			skipped++
 			continue
 		}
-		boundaryToken := fmt.Sprintf("%s|vlan-%s", serial, v.ID)
-		gid := sdk.GroupID(sdk.GroupIDInput{Type: "network.vlan", BoundaryToken: boundaryToken})
-
-		g, err := sdk.NewGroup(gid, "network.vlan")
+		g, err := sdk.NewGroup(m.groupID("network.vlan", fmt.Sprintf("%s|vlan-%d", serial, num)), "network.vlan")
 		if err != nil {
+			skipped++
 			continue
 		}
-		g.Name = fmt.Sprintf("VLAN %s", v.ID)
-		if v.Name != "" {
-			g.Description = v.Name
-		}
-
-		props := map[string]any{"vlan_id": v.ID}
+		g.Name = fmt.Sprintf("VLAN %d", num)
+		g.Description = v.Name
+		props := map[string]any{"vlan_id": num, "device_serial": serial}
+		setIfNotEmpty(props, "vlan_name", v.Name)
 		setIfNotEmpty(props, "ipv4", sdk.NormalizeIP(v.IPv4))
 		setIfNotEmpty(props, "voice", v.Voice)
-		setIfNotEmpty(props, "status", mapDeviceStatus(v.Status))
+		setIfNotEmpty(props, "state", v.Status)
+		if len(v.TaggedPorts) > 0 {
+			props["tagged_ports"] = v.TaggedPorts
+		}
+		if len(v.UntaggedPorts) > 0 {
+			props["untagged_ports"] = v.UntaggedPorts
+		}
+		ports, lags := splitPortRefs(v.Interfaces, v.TaggedPorts, v.UntaggedPorts)
+		if len(lags) > 0 {
+			props["lags"] = lags
+		}
+		members, unresolved := resolvePorts(idx, "", ports)
+		if unresolved > 0 {
+			props["unresolved_ports"] = unresolved
+		}
 		g.Properties = props
-
-		var members []string
-		for _, portName := range v.Interfaces {
-			if id, ok := ifNameToID[portName]; ok {
-				members = append(members, id)
-			}
-		}
-		for _, portName := range v.TaggedPorts {
-			if id, ok := ifNameToID[portName]; ok {
-				members = append(members, id)
-			}
-		}
-		for _, portName := range v.UntaggedPorts {
-			if id, ok := ifNameToID[portName]; ok {
-				members = append(members, id)
-			}
-		}
-		if len(members) > 0 {
-			g.AddMembers(members...)
-		}
-
+		g.AddMembers(members...)
 		groups = append(groups, g)
 	}
-	return groups
+	return groups, skipped
 }
 
-// TransformSwitchLAGs converts a switch's link-aggregation groups into
-// OSIRIS osiris.hpe.arubacentral.lag groups, with member interfaces
-// resolved via ifNameToID.
-func TransformSwitchLAGs(serial string, lags []SwitchLAG, ifNameToID map[string]string) []sdk.Group {
-	var groups []sdk.Group
+// TransformSwitchLAGs converts a switch's link aggregation groups into
+// osiris.hpe.arubacentral.lag groups bounded by the queried switch and
+// the LAG ID, with member interfaces resolved through idx.
+func (m *mapper) TransformSwitchLAGs(serial string, lags []SwitchLAG, idx *interfaceIndex) (groups []sdk.Group, skipped int) {
 	for _, l := range lags {
 		if l.ID == "" {
+			skipped++
 			continue
 		}
-		boundaryToken := fmt.Sprintf("%s|lag-%s", serial, l.ID)
-		gid := sdk.GroupID(sdk.GroupIDInput{Type: "osiris.hpe.arubacentral.lag", BoundaryToken: boundaryToken})
-
-		g, err := sdk.NewGroup(gid, "osiris.hpe.arubacentral.lag")
+		g, err := sdk.NewGroup(m.groupID("osiris.hpe.arubacentral.lag", fmt.Sprintf("%s|lag-%s", serial, l.ID)), "osiris.hpe.arubacentral.lag")
 		if err != nil {
+			skipped++
 			continue
 		}
-		g.Name = l.Name
-		if g.Name == "" {
-			g.Name = fmt.Sprintf("LAG %s", l.ID)
+		g.Name = firstNonEmpty(l.Name, "LAG "+l.ID)
+		props := map[string]any{"lag_id": l.ID, "device_serial": serial, "port_count": len(l.Ports)}
+		members, unresolved := resolvePorts(idx, "", l.Ports)
+		if unresolved > 0 {
+			props["unresolved_ports"] = unresolved
 		}
-		g.Properties = map[string]any{"port_count": l.Count}
-
-		var members []string
-		for _, portName := range l.Ports {
-			if id, ok := ifNameToID[portName]; ok {
-				members = append(members, id)
-			}
-		}
-		if len(members) > 0 {
-			g.AddMembers(members...)
-		}
-
+		g.Properties = props
+		g.AddMembers(members...)
 		groups = append(groups, g)
 	}
-	return groups
-}
-
-// EnrichSwitchHardwareForStack applies each per-member hardware
-// category returned by a single /hardware-categories query to the
-// correct switch resource, matched by hw.SerialNumber via switchIDMap.
-//
-// For a switch stack, /switches/{conductorSerial}/hardware-categories
-// returns one category set per physical stack member (each carrying its
-// own serialNumber), not just the conductor's own hardware, querying a
-// non-conductor member's own serial result in 404s.
-// For a standalone switch, this is just the one query result
-// for its own serial.
-func EnrichSwitchHardwareForStack(resources []sdk.Resource, resIdx map[string]int, switchIDMap map[string]string, categories []SwitchHardware) {
-	for _, hw := range categories {
-		switchID, ok := switchIDMap[hw.SerialNumber]
-		if !ok {
-			continue
-		}
-		idx, ok := resIdx[switchID]
-		if !ok {
-			continue
-		}
-		EnrichSwitchHardware(&resources[idx], hw)
-	}
+	return groups, skipped
 }
 
 // EnrichSwitchHardware folds one hardware health category into the
-// switch resource's properties and downgrades its status to "degraded"
-// when any component (CPU, memory, temperature, fans, power supplies)
-// is unhealthy.
+// switch resource's properties. An unhealthy component degrades an
+// active switch; it never changes an inactive or unknown one.
 func EnrichSwitchHardware(r *sdk.Resource, hw SwitchHardware) {
 	if r.Properties == nil {
 		r.Properties = map[string]any{}
 	}
-
 	unhealthy := false
 	check := func(health string) string {
-		mapped := mapHealthStatus(health)
-		if mapped == "degraded" {
+		if mapHealthStatus(health) == "degraded" {
 			unhealthy = true
 		}
 		return health
 	}
-
 	hwProps := map[string]any{}
 	setIfNotEmpty(hwProps, "cpu_health", check(hw.CPU.Health))
 	setIfNotEmpty(hwProps, "memory_health", check(hw.Memory.Health))
 	setIfNotEmpty(hwProps, "temperature_health", check(hw.Temperature.Health))
 	setIfNotEmpty(hwProps, "fans_health", check(hw.Fans.Health))
-	setIfPositive(hwProps, "fans_up_count", hw.Fans.UpCount)
-	setIfPositive(hwProps, "fans_total_count", hw.Fans.TotalCount)
 	setIfNotEmpty(hwProps, "power_supplies_health", check(hw.PowerSupplies.Health))
-	setIfPositive(hwProps, "power_supplies_up_count", hw.PowerSupplies.UpCount)
-	setIfPositive(hwProps, "power_supplies_total_count", hw.PowerSupplies.TotalCount)
-
+	if hw.Fans.TotalCount > 0 {
+		hwProps["fans_up_count"] = hw.Fans.UpCount
+		hwProps["fans_total_count"] = hw.Fans.TotalCount
+	}
+	if hw.PowerSupplies.TotalCount > 0 {
+		hwProps["power_supplies_up_count"] = hw.PowerSupplies.UpCount
+		hwProps["power_supplies_total_count"] = hw.PowerSupplies.TotalCount
+	}
 	if len(hwProps) > 0 {
 		r.Properties["hardware"] = hwProps
 	}
-	if unhealthy && r.Status == "active" {
-		r.Status = "degraded"
+	if unhealthy {
+		r.Status = degrade(r.Status)
 	}
 }
 
-// TransformSwitchStack converts a stack membership response into an
-// OSIRIS osiris.hpe.arubacentral.stack group whose members are the
-// participating switches (resolved via switchIDMap).
-// Returns nil when the stack has no resolvable members.
-func TransformSwitchStack(serial string, stack *StackMembers, switchIDMap map[string]string) *sdk.Group {
-	if stack == nil || len(stack.Members) == 0 {
-		return nil
-	}
-
-	gid := sdk.GroupID(sdk.GroupIDInput{Type: "osiris.hpe.arubacentral.stack", BoundaryToken: serial})
-	g, err := sdk.NewGroup(gid, "osiris.hpe.arubacentral.stack")
+// TransformSwitchStack builds the osiris.hpe.arubacentral.stack group
+// of stackID. Its boundary is the stack ID, so a conductor change or a
+// membership change keeps the group ID. Members are the switches of
+// the document that report this stack ID (switch list) or appear in
+// the stack members response; detail may be nil when that endpoint was
+// unavailable.
+func (m *mapper) TransformSwitchStack(stackID string, listMembers []string, detail *StackMembers, inSite func(string) bool) (sdk.Group, bool) {
+	g, err := sdk.NewGroup(m.groupID("osiris.hpe.arubacentral.stack", stackID), "osiris.hpe.arubacentral.stack")
 	if err != nil {
-		return nil
+		return sdk.Group{}, false
 	}
-	g.Name = fmt.Sprintf("Stack %s", serial)
-	g.Properties = map[string]any{
-		"stack_type": stack.StackType,
-		"topology":   stack.Topology,
+	g.Name = "Stack " + stackID
+	props := map[string]any{"stack_id": stackID}
+	members := map[string]bool{}
+	for _, s := range listMembers {
+		members[s] = true
 	}
-
-	var members []string
-	for _, m := range stack.Members {
-		if id, ok := switchIDMap[m.SerialNumber]; ok {
-			members = append(members, id)
+	if detail != nil {
+		setIfNotEmpty(props, "stack_type", detail.StackType)
+		setIfNotEmpty(props, "topology", detail.Topology)
+		for _, mm := range detail.Members {
+			if mm.SerialNumber != "" && inSite(mm.SerialNumber) {
+				members[mm.SerialNumber] = true
+			}
+			if mm.SwitchRole == "Conductor" {
+				props["conductor_serial"] = mm.SerialNumber
+			}
 		}
 	}
 	if len(members) == 0 {
-		return nil
+		return sdk.Group{}, false
 	}
-	g.AddMembers(members...)
-	return &g
+	for s := range members {
+		g.AddMembers(m.deviceID(s))
+	}
+	props["member_count"] = len(members)
+	g.Properties = props
+	return g, true
 }
 
-// vsxConnectionType is the connection type for VSX peering. VSX is
-// proprietary Aruba AOS-CX multi-chassis link-aggregation technology
-// so it is namespaced per spec chapter 5.2.4, matching
-// extensionNamespace's "hpe." grouping.
+// vsxConnectionType is the connection type of VSX peering: a logical
+// multi-chassis relationship between two AOS-CX switches, not proof of
+// a cable (the inter-switch link ports are properties).
 const vsxConnectionType = "osiris.hpe.arubacentral.vsx"
 
-// TransformSwitchVSX converts a VSX peering response into an OSIRIS
-// vsxConnectionType connection between the two switches. If the peer
-// switch was not collected in this run, a stub resource is created for
-// it (mirrors the LLDP neighbor stub pattern used elsewhere in this
-// producer), so the connection still has a valid target.
-func TransformSwitchVSX(switchID string, vsx *SwitchVSX,
-	switchIDMap map[string]string) (*sdk.Connection, *sdk.Resource) {
-	if vsx == nil || vsx.VSXPeerSerial == "" {
-		return nil, nil
+// TransformSwitchVSX converts a VSX peering report into a
+// bidirectional connection between the two switches. The endpoints are
+// ordered by resource ID and the role and ISL port properties follow
+// that order, so the report of either peer yields the same connection.
+// peer is the peer switch resource when it is not part of the
+// document (an observed placeholder), a self-peer is rejected.
+func (m *mapper) TransformSwitchVSX(serial string, vsx *SwitchVSX, inSite func(string) bool) (conn sdk.Connection, peer *sdk.Resource, ok bool) {
+	if vsx == nil || vsx.VSXPeerSerial == "" || vsx.VSXPeerSerial == serial {
+		return sdk.Connection{}, nil, false
 	}
-
-	var stub *sdk.Resource
-	peerID, ok := switchIDMap[vsx.VSXPeerSerial]
-	if !ok {
-		peerID = resourceID(vsx.VSXPeerSerial)
-		prov := sdk.Provider{Name: providerName, NativeID: vsx.VSXPeerSerial, Source: providerSource}
-		r, err := sdk.NewResource(peerID, "network.switch", prov)
+	localID, peerID := m.deviceID(serial), m.deviceID(vsx.VSXPeerSerial)
+	if !inSite(vsx.VSXPeerSerial) {
+		r, err := sdk.NewResource(peerID, "network.switch", m.provider(vsx.VSXPeerSerial))
 		if err != nil {
-			return nil, nil
+			return sdk.Connection{}, nil, false
 		}
 		r.Name = vsx.VSXPeerName
 		r.Status = "unknown"
-		stub = &r
+		r.Properties = map[string]any{"serial_number": vsx.VSXPeerSerial, "observed_via": "vsx"}
+		setIfNotEmpty(r.Properties, "site_id", vsx.VSXPeerSiteID)
+		peer = &r
 	}
 
-	canonicalKey := sdk.ConnectionCanonicalKey(sdk.ConnectionIDInput{
-		Type:      vsxConnectionType,
-		Direction: "bidirectional",
-		Source:    switchID,
-		Target:    peerID,
-	})
-	connID := sdk.BuildConnectionID(canonicalKey, 16)
-	conn, err := sdk.NewConnection(connID, vsxConnectionType, switchID, peerID)
+	src, dst := localID, peerID
+	srcRole, dstRole, srcISL, dstISL := vsx.Role, vsx.PeerRole, vsx.ISLPort, vsx.PeerISLPort
+	if dst < src {
+		src, dst = dst, src
+		srcRole, dstRole, srcISL, dstISL = dstRole, srcRole, dstISL, srcISL
+	}
+	key := sdk.ConnectionCanonicalKey(sdk.ConnectionIDInput{Type: vsxConnectionType, Direction: "bidirectional", Source: src, Target: dst})
+	c, err := sdk.NewConnection(sdk.BuildConnectionID(key, 16), vsxConnectionType, src, dst)
 	if err != nil {
-		return nil, stub
+		return sdk.Connection{}, nil, false
 	}
-	conn.Name = fmt.Sprintf("VSX %s <-> %s", vsx.Role, vsx.PeerRole)
-	conn.Status = mapHealthStatus(vsx.VSXHealth.Health)
-
+	_ = c.SetDirection("bidirectional")
+	c.Name = "VSX"
+	c.Status = mapHealthStatus(vsx.VSXHealth.Health)
 	props := map[string]any{}
-	setIfNotEmpty(props, "role", vsx.Role)
-	setIfNotEmpty(props, "peer_role", vsx.PeerRole)
+	setIfNotEmpty(props, "source_role", srcRole)
+	setIfNotEmpty(props, "target_role", dstRole)
+	setIfNotEmpty(props, "source_isl_port", srcISL)
+	setIfNotEmpty(props, "target_isl_port", dstISL)
 	setIfNotEmpty(props, "keepalive_status", vsx.KeepaliveStatus)
 	setIfNotEmpty(props, "keepalive_health", vsx.KeepaliveHealth)
-	setIfNotEmpty(props, "isl_port", vsx.ISLPort)
-	setIfNotEmpty(props, "peer_isl_port", vsx.PeerISLPort)
-	conn.Properties = props
-
-	return &conn, stub
+	setIfNotEmpty(props, "health", vsx.VSXHealth.Health)
+	if vsx.ConfigSyncDisable {
+		props["config_sync_disabled"] = true
+	}
+	c.Properties = props
+	return c, peer, true
 }
+
+// itoa is strconv.Itoa for brevity in identity segments.
+func itoa(n int) string { return strconv.Itoa(n) }

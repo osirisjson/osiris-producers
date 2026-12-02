@@ -1,329 +1,27 @@
-// client.go - API Gateway client for the HPE ArubaNetworking
-// Central OSIRIS JSON producer.
+// client.go - Aruba Central API endpoint catalog for the HPE Aruba
+// Networking Central OSIRIS JSON producer: the response types and one
+// method per called endpoint.
 //
-// Implements OAuth2 bearer-token authentication (with refresh-on-401),
-// account-wide request throttling (Central enforces 10 API calls/second
-// across all tokens on an account).
-//
-// Endpoint paths and query parameters below are sourced from the Aruba
-// Central "network-monitoring/v1" API reference (a 404/failure is
-// logged and skipped, never fatal for the OSIRIS JSON producer).
+// Every method names its endpoint by path template (the key used in
+// collection outcomes and request statistics) and uses the pagination
+// mode documented for that endpoint by the New Central API reference:
+// cursor ("next") for top-level monitoring lists and per-AP lists,
+// offset for switch sub-resources and network-config lists, a single
+// response for detail endpoints. Request execution, retries and
+// pagination mechanics live in transport.go.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
 
 import (
+	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
 )
-
-// minRequestInterval throttles to 8 requests/second, a safety margin
-// below the account-wide 10 requests/second limit documented for
-// Aruba Central (applies across all tokens on the user account).
-const minRequestInterval = 125 * time.Millisecond
-
-const pageLimit = 1000
-
-// configPageLimit is the page size used for network-config/v1
-// endpoints (sites, device-groups). These reject pageLimit (1000) with
-// a 400 PAGE_LIMIT_SIZE_EXCEEDED, unlike the network-monitoring/v1
-// endpoints, which accept it.
-const configPageLimit = 100
-
-// gatewayVLANPageLimit is the page size for /gateways/{serial}/vlans.
-// Observed in production: the API reference documents 0-100 for this
-// endpoint specifically (every other network-monitoring/v1 list endpoint
-// checked allows up to at least pageLimit).
-const gatewayVLANPageLimit = 100
-
-// Client is a rate-limited, auth-refreshing HTTP client for the Aruba
-// Central API Gateway.
-type Client struct {
-	baseURL    string
-	httpClient *http.Client
-	logger     *slog.Logger
-	purpose    string
-
-	creds Credentials
-
-	mu          sync.Mutex
-	lastRequest time.Time
-
-	// minInterval overridable by tests to avoid slowing the suite down.
-	minInterval time.Duration
-}
-
-// NewClient creates an Aruba Central client for
-// the given account credentials.
-func NewClient(cfg *Config, logger *slog.Logger) *Client {
-	return &Client{
-		baseURL:     cfg.BaseURL,
-		httpClient:  &http.Client{Timeout: 30 * time.Second},
-		logger:      logger,
-		purpose:     cfg.Purpose,
-		creds:       cfg.Credentials,
-		minInterval: minRequestInterval,
-	}
-}
-
-// throttle blocks until at least minInterval has passed
-// since the previous request.
-func (c *Client) throttle() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	wait := c.minInterval - time.Since(c.lastRequest)
-	if wait > 0 {
-		time.Sleep(wait)
-	}
-	c.lastRequest = time.Now()
-}
-
-// tokenResponse is the OAuth2 token endpoint response shape.
-type tokenResponse struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
-}
-
-// refresh obtains a replacement access token after a 401, and persists
-// updated credentials to TokenFile when one was configured.
-// For a GreenLake Personal API client (see personal_api.go), this
-// re-mints an access token via client_credentials since no
-// refresh_token exists; otherwise it exchanges the current refresh
-// token for a new access token (grant_type=refresh_token) as before.
-func (c *Client) refresh() error {
-	if isPersonalAPIClient(c.creds) {
-		token, err := mintPersonalAPIToken(c.httpClient, c.creds.ClientID, c.creds.ClientSecret)
-		if err != nil {
-			return fmt.Errorf("access token rejected and re-minting a GreenLake Personal API client token failed: %w", err)
-		}
-		c.creds.AccessToken = token
-
-		if c.creds.TokenFile != "" {
-			if err := saveTokenFile(c.creds.TokenFile, c.creds); err != nil {
-				c.logger.Warn("failed to persist re-minted token", "file", c.creds.TokenFile, "err", err)
-			}
-		}
-		if c.logger != nil {
-			c.logger.Info("re-minted Aruba Central access token via GreenLake Personal API client")
-		}
-		return nil
-	}
-
-	if c.creds.RefreshToken == "" {
-		return fmt.Errorf("access token rejected and no refresh token is available")
-	}
-
-	form := url.Values{}
-	form.Set("grant_type", "refresh_token")
-	form.Set("refresh_token", c.creds.RefreshToken)
-	form.Set("client_id", c.creds.ClientID)
-	form.Set("client_secret", c.creds.ClientSecret)
-
-	req, err := http.NewRequest(http.MethodPost, c.baseURL+"/oauth2/token", strings.NewReader(form.Encode()))
-	if err != nil {
-		return fmt.Errorf("building token refresh request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	c.throttle()
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("token refresh request failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("reading token refresh response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("token refresh failed (HTTP %d): %s", resp.StatusCode, truncateBody(body))
-	}
-
-	var tok tokenResponse
-	if err := json.Unmarshal(body, &tok); err != nil {
-		return fmt.Errorf("parsing token refresh response: %w", err)
-	}
-	if tok.AccessToken == "" {
-		return fmt.Errorf("token refresh response did not contain an access_token")
-	}
-
-	c.creds.AccessToken = tok.AccessToken
-	if tok.RefreshToken != "" {
-		c.creds.RefreshToken = tok.RefreshToken
-	}
-
-	if c.creds.TokenFile != "" {
-		if err := saveTokenFile(c.creds.TokenFile, c.creds); err != nil {
-			c.logger.Warn("failed to persist refreshed token", "file", c.creds.TokenFile, "err", err)
-		}
-	}
-
-	if c.logger != nil {
-		c.logger.Info("refreshed Aruba Central access token")
-	}
-	return nil
-}
-
-// get performs a single authenticated GET, refreshing the access token
-// once on a 401 before retrying.
-func (c *Client) get(path string, query url.Values) ([]byte, error) {
-	body, status, err := c.doGet(path, query)
-	if err != nil {
-		return nil, err
-	}
-	if status == http.StatusUnauthorized {
-		if refreshErr := c.refresh(); refreshErr != nil {
-			return nil, fmt.Errorf("GET %s returned 401 and refresh failed: %w", path, refreshErr)
-		}
-		body, status, err = c.doGet(path, query)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("GET %s failed (HTTP %d): %s", path, status, truncateBody(body))
-	}
-	return body, nil
-}
-
-func (c *Client) doGet(path string, query url.Values) ([]byte, int, error) {
-	u := c.baseURL + path
-	if len(query) > 0 {
-		u += "?" + query.Encode()
-	}
-
-	req, err := http.NewRequest(http.MethodGet, u, nil)
-	if err != nil {
-		return nil, 0, fmt.Errorf("building request for %s: %w", path, err)
-	}
-	req.Header.Set("Authorization", "Bearer "+c.creds.AccessToken)
-	req.Header.Set("Accept", "application/json")
-
-	c.throttle()
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, 0, fmt.Errorf("request to %s failed: %w", path, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, 0, fmt.Errorf("reading response from %s: %w", path, err)
-	}
-	return body, resp.StatusCode, nil
-}
-
-// listEnvelope covers the list response shapes observed across Aruba
-// Central monitoring endpoints: a top-level "items" array (cursor or
-// offset paginated) or the same nested one level under "response".
-type listEnvelope struct {
-	Total    int             `json:"total"`
-	Count    int             `json:"count"`
-	Next     string          `json:"next"`
-	Items    json.RawMessage `json:"items"`
-	Response *struct {
-		Items json.RawMessage `json:"items"`
-		Count int             `json:"count"`
-	} `json:"response"`
-}
-
-// paginate fetches every page of a list endpoint at the default
-// pageLimit page size and returns the raw item messages in order.
-// useCursor selects "next"-cursor pagination (top-level device lists);
-// otherwise offset-based pagination is used
-// (per-device sub-resource lists), matching the two shapes documented
-// for this API.
-func (c *Client) paginate(path string, query url.Values, useCursor bool) ([]json.RawMessage, error) {
-	return c.paginateWithLimit(path, query, useCursor, pageLimit)
-}
-
-// paginateWithLimit is paginate with the page size overridable, for
-// endpoints that reject the default pageLimit (see configPageLimit).
-func (c *Client) paginateWithLimit(path string, query url.Values, useCursor bool, limit int) ([]json.RawMessage, error) {
-	if query == nil {
-		query = url.Values{}
-	}
-	query.Set("limit", strconv.Itoa(limit))
-
-	var all []json.RawMessage
-	offset := 0
-	if !useCursor {
-		query.Set("offset", "0")
-	}
-
-	for {
-		body, err := c.get(path, query)
-		if err != nil {
-			return nil, err
-		}
-
-		var env listEnvelope
-		if err := json.Unmarshal(body, &env); err != nil {
-			return nil, fmt.Errorf("parsing list response from %s: %w", path, err)
-		}
-
-		itemsRaw := env.Items
-		if len(itemsRaw) == 0 && env.Response != nil {
-			itemsRaw = env.Response.Items
-		}
-
-		var page []json.RawMessage
-		if len(itemsRaw) > 0 {
-			if err := json.Unmarshal(itemsRaw, &page); err != nil {
-				return nil, fmt.Errorf("parsing items from %s: %w", path, err)
-			}
-		}
-		all = append(all, page...)
-
-		if len(page) < limit {
-			break
-		}
-
-		if useCursor {
-			if env.Next == "" {
-				break
-			}
-			query.Set("next", env.Next)
-		} else {
-			offset += limit
-			query.Set("offset", strconv.Itoa(offset))
-		}
-	}
-
-	return all, nil
-}
-
-// getOne fetches a single-object endpoint (no list envelope) and
-// unmarshals it directly into out. Used for per-device detail endpoints
-// that return bare object (e.g. switch VSX peering, stack membership).
-func (c *Client) getOne(path string, query url.Values, out any) error {
-	body, err := c.get(path, query)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(body, out)
-}
-
-func truncateBody(body []byte) string {
-	if len(body) > 300 {
-		return string(body[:300]) + "..."
-	}
-	return string(body)
-}
 
 // --- Response types --------------------------------------------------
 // Field names and JSON tags mirror the Aruba Central
@@ -358,14 +56,14 @@ type Switch struct {
 
 // SwitchTrend is the embedded latest-sample telemetry on a Switch.
 type SwitchTrend struct {
-	CPUUtilization        float64 `json:"cpuUtilization"`
-	MemoryUtilization     float64 `json:"memoryUtilization"`
-	PoEAvailable          float64 `json:"poeAvailable"`
-	PoEConsumption        float64 `json:"poeConsumption"`
-	PowerConsumption      float64 `json:"powerConsumption"`
-	SystemTemperature     float64 `json:"systemTemperature"`
-	TotalPowerConsumption float64 `json:"totalPowerConsumption"`
-	Usage                 float64 `json:"usage"`
+	CPUUtilization        *float64 `json:"cpuUtilization"`
+	MemoryUtilization     *float64 `json:"memoryUtilization"`
+	PoEAvailable          float64  `json:"poeAvailable"`
+	PoEConsumption        float64  `json:"poeConsumption"`
+	PowerConsumption      *float64 `json:"powerConsumption"`
+	SystemTemperature     *float64 `json:"systemTemperature"`
+	TotalPowerConsumption float64  `json:"totalPowerConsumption"`
+	Usage                 float64  `json:"usage"`
 }
 
 // SwitchInterface is a "GET /switches/{serial}/interfaces" list item.
@@ -382,10 +80,10 @@ type SwitchInterface struct {
 	Status          string   `json:"status"`
 	Connector       string   `json:"connector"`
 	Duplex          string   `json:"duplex"`
-	Speed           int      `json:"speed"`
-	MTU             int      `json:"mtu"`
+	Speed           *int     `json:"speed"`
+	MTU             *int     `json:"mtu"`
 	IPv4            string   `json:"ipv4"`
-	NativeVlan      int      `json:"nativeVlan"`
+	NativeVlan      *int     `json:"nativeVlan"`
 	AllowedVlans    []string `json:"allowedVlans"`
 	Lag             string   `json:"lag"`
 	Module          string   `json:"module"`
@@ -507,59 +205,59 @@ type SwitchVSX struct {
 
 // AccessPoint is a "GET /network-monitoring/v1/aps" list item.
 type AccessPoint struct {
-	ID                string  `json:"id"`
-	SerialNumber      string  `json:"serialNumber"`
-	DeviceName        string  `json:"deviceName"`
-	MACAddress        string  `json:"macAddress"`
-	Model             string  `json:"model"`
-	PartNumber        string  `json:"partNumber"`
-	FirmwareVersion   string  `json:"firmwareVersion"`
-	Deployment        string  `json:"deployment"`
-	DeviceFunction    string  `json:"deviceFunction"`
-	Role              string  `json:"role"`
-	MeshRole          string  `json:"meshRole"`
-	Status            string  `json:"status"`
-	IPv4              string  `json:"ipv4"`
-	IPv6              string  `json:"ipv6"`
-	PublicIPv4        string  `json:"publicIpv4"`
-	SubnetMask        string  `json:"subnetMask"`
-	SiteID            string  `json:"siteId"`
-	SiteName          string  `json:"siteName"`
-	ClusterID         string  `json:"clusterId"`
-	ClusterName       string  `json:"clusterName"`
-	DeviceGroupID     string  `json:"deviceGroupId"`
-	DeviceGroupName   string  `json:"deviceGroupName"`
-	ClientCount       int     `json:"clientCount"`
-	WLANCount         int     `json:"wlanCount"`
-	CPUUtilization    float64 `json:"cpuUtilization"`
-	MemoryUtilization float64 `json:"memoryUtilization"`
-	PowerConsumption  float64 `json:"powerConsumption"`
-	UptimeInMillis    int64   `json:"uptimeInMillis"`
-	Type              string  `json:"type"`
+	ID                string   `json:"id"`
+	SerialNumber      string   `json:"serialNumber"`
+	DeviceName        string   `json:"deviceName"`
+	MACAddress        string   `json:"macAddress"`
+	Model             string   `json:"model"`
+	PartNumber        string   `json:"partNumber"`
+	FirmwareVersion   string   `json:"firmwareVersion"`
+	Deployment        string   `json:"deployment"`
+	DeviceFunction    string   `json:"deviceFunction"`
+	Role              string   `json:"role"`
+	MeshRole          string   `json:"meshRole"`
+	Status            string   `json:"status"`
+	IPv4              string   `json:"ipv4"`
+	IPv6              string   `json:"ipv6"`
+	PublicIPv4        string   `json:"publicIpv4"`
+	SubnetMask        string   `json:"subnetMask"`
+	SiteID            string   `json:"siteId"`
+	SiteName          string   `json:"siteName"`
+	ClusterID         string   `json:"clusterId"`
+	ClusterName       string   `json:"clusterName"`
+	DeviceGroupID     string   `json:"deviceGroupId"`
+	DeviceGroupName   string   `json:"deviceGroupName"`
+	ClientCount       *int     `json:"clientCount"`
+	WLANCount         *int     `json:"wlanCount"`
+	CPUUtilization    *float64 `json:"cpuUtilization"`
+	MemoryUtilization *float64 `json:"memoryUtilization"`
+	PowerConsumption  *float64 `json:"powerConsumption"`
+	UptimeInMillis    int64    `json:"uptimeInMillis"`
+	Type              string   `json:"type"`
 }
 
 // Gateway is a "GET /network-monitoring/v1/gateways" list item.
 type Gateway struct {
-	ID                string  `json:"id"`
-	SerialNumber      string  `json:"serialNumber"`
-	DeviceName        string  `json:"deviceName"`
-	MACAddress        string  `json:"macAddress"`
-	MACRange          string  `json:"macRange"`
-	Model             string  `json:"model"`
-	FirmwareVersion   string  `json:"firmwareVersion"`
-	DeviceFunction    string  `json:"deviceFunction"`
-	Role              string  `json:"role"`
-	Mode              string  `json:"mode"`
-	Status            string  `json:"status"`
-	IPAddress         string  `json:"ipAddress"`
-	SiteID            string  `json:"siteId"`
-	SiteName          string  `json:"siteName"`
-	ClusterName       string  `json:"clusterName"`
-	CPUUtilization    float64 `json:"cpuUtilization"`
-	MemoryUtilization float64 `json:"memoryUtilization"`
-	RebootReason      string  `json:"rebootReason"`
-	UptimeInMillis    int64   `json:"uptimeInMillis"`
-	Type              string  `json:"type"`
+	ID                string   `json:"id"`
+	SerialNumber      string   `json:"serialNumber"`
+	DeviceName        string   `json:"deviceName"`
+	MACAddress        string   `json:"macAddress"`
+	MACRange          string   `json:"macRange"`
+	Model             string   `json:"model"`
+	FirmwareVersion   string   `json:"firmwareVersion"`
+	DeviceFunction    string   `json:"deviceFunction"`
+	Role              string   `json:"role"`
+	Mode              string   `json:"mode"`
+	Status            string   `json:"status"`
+	IPAddress         string   `json:"ipAddress"`
+	SiteID            string   `json:"siteId"`
+	SiteName          string   `json:"siteName"`
+	ClusterName       string   `json:"clusterName"`
+	CPUUtilization    *float64 `json:"cpuUtilization"`
+	MemoryUtilization *float64 `json:"memoryUtilization"`
+	RebootReason      string   `json:"rebootReason"`
+	UptimeInMillis    int64    `json:"uptimeInMillis"`
+	Type              string   `json:"type"`
 }
 
 // APPort is a "GET /aps/{serial}/ports" list item.
@@ -619,13 +317,13 @@ type Radio struct {
 	SiteID             string `json:"siteId"`
 	SiteName           string `json:"siteName"`
 	MACAddress         string `json:"macAddress"`
-	RadioNumber        int    `json:"radioNumber"`
+	RadioNumber        *int   `json:"radioNumber"`
 	RadioType          string `json:"radioType"`
 	Band               string `json:"band"`
 	Antenna            string `json:"antenna"`
 	SpatialStream      string `json:"spatialStream"`
 	Status             string `json:"status"`
-	ClientCount        int    `json:"clientCount"`
+	ClientCount        *int   `json:"clientCount"`
 	ChannelChangeCount int    `json:"channelChangeCount"`
 	PowerChangeCount   int    `json:"powerChangeCount"`
 }
@@ -636,14 +334,14 @@ type BSSID struct {
 	BSSID           string `json:"bssid"`
 	MACAddress      string `json:"macAddress"`
 	RadioMACAddress string `json:"radioMacAddress"`
-	RadioNumber     int    `json:"radioNumber"`
+	RadioNumber     *int   `json:"radioNumber"`
 	WLANName        string `json:"wlanName"`
 	DeviceName      string `json:"deviceName"`
 	SerialNumber    string `json:"serialNumber"`
 	SiteID          string `json:"siteId"`
 	SiteName        string `json:"siteName"`
 	ClusterID       string `json:"clusterId"`
-	ClientCount     int    `json:"clientCount"`
+	ClientCount     *int   `json:"clientCount"`
 }
 
 // Swarm is a "GET /network-monitoring/v1/swarms"
@@ -737,6 +435,7 @@ type ClientDevice struct {
 // list item (LLDP/CDP-like adjacency).
 type Neighbor struct {
 	Serial       string `json:"_serial"`
+	MemberSerial string `json:"memberSerial"`
 	Health       string `json:"health"`
 	LocalPort    string `json:"localPort"`
 	Name         string `json:"name"`
@@ -749,17 +448,17 @@ type Neighbor struct {
 
 // Site is a scope-management site object.
 type Site struct {
-	ID          string  `json:"id"`
-	ScopeID     string  `json:"scopeId"`
-	ScopeName   string  `json:"scopeName"`
-	Address     string  `json:"address"`
-	City        string  `json:"city"`
-	State       string  `json:"state"`
-	Country     string  `json:"country"`
-	Zipcode     string  `json:"zipcode"`
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
-	DeviceCount int     `json:"deviceCount"`
+	ID          string   `json:"id"`
+	ScopeID     string   `json:"scopeId"`
+	ScopeName   string   `json:"scopeName"`
+	Address     string   `json:"address"`
+	City        string   `json:"city"`
+	State       string   `json:"state"`
+	Country     string   `json:"country"`
+	Zipcode     string   `json:"zipcode"`
+	Latitude    *float64 `json:"latitude"`
+	Longitude   *float64 `json:"longitude"`
+	DeviceCount *int     `json:"deviceCount"`
 	Timezone    struct {
 		TimezoneID   string `json:"timezoneId"`
 		TimezoneName string `json:"timezoneName"`
@@ -773,7 +472,7 @@ type DeviceGroup struct {
 	ScopeID     string `json:"scopeId"`
 	ScopeName   string `json:"scopeName"`
 	Description string `json:"description"`
-	DeviceCount int    `json:"deviceCount"`
+	DeviceCount *int   `json:"deviceCount"`
 	IsIap8x     bool   `json:"isIap8x"`
 	Type        string `json:"type"`
 }
@@ -802,420 +501,364 @@ type ConfigHealthIssue struct {
 	FilteredConfig     []map[string]any `json:"filteredConfig"`
 }
 
-// --- List methods ----------------------------------------------------
-
-func (c *Client) unmarshalPage(raw []json.RawMessage, out any) error {
-	data, err := json.Marshal(raw)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(data, out)
+// healthGroups is a health breakdown: device or site counts per health
+// grade (e.g. Good, Fair, Poor).
+type healthGroups struct {
+	Groups []struct {
+		Name  string `json:"name"`
+		Value *int   `json:"value"`
+	} `json:"groups"`
 }
 
-// ListSwitches returns every switch in the account
-// (optionally site-filtered by the caller).
-func (c *Client) ListSwitches() ([]Switch, error) {
-	out, _, err := c.ListSwitchesWithRaw()
-	return out, err
-}
-
-// ListSwitchesWithRaw is ListSwitches but also returns each item's raw
-// JSON body (same order), for --purpose audit --include-raw-body (see
-// attachRawBodies in arubacentral.go): a lossless fallback for fields
-// not yet OSIRIS JSON modeled on the Switch struct.
-func (c *Client) ListSwitchesWithRaw() ([]Switch, []json.RawMessage, error) {
-	raw, err := c.paginate("/network-monitoring/v1/switches", nil, true)
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []Switch
-	if err := c.unmarshalPage(raw, &out); err != nil {
-		return nil, nil, err
-	}
-	return out, raw, nil
-}
-
-// ListSwitchInterfaces returns interfaces for given switch/stack serial.
-func (c *Client) ListSwitchInterfaces(serial string) ([]SwitchInterface, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/switches/%s/interfaces", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []SwitchInterface
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListSwitchVLANs returns VLANs for a given switch/stack serial.
-func (c *Client) ListSwitchVLANs(serial string) ([]SwitchVLAN, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/switches/%s/vlans", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []SwitchVLAN
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListSwitchHardware returns hardware health categories
-// for a given switch/stack serial.
-func (c *Client) ListSwitchHardware(serial string) ([]SwitchHardware, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/switches/%s/hardware-categories", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []SwitchHardware
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListSwitchLAG returns link-aggregation groups
-// for a given switch/stack serial.
-func (c *Client) ListSwitchLAG(serial string) ([]SwitchLAG, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/switches/%s/lag", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []SwitchLAG
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// GetStackMembers returns stack membership
-// for a given stack ID or conductor serial.
-func (c *Client) GetStackMembers(serial string) (*StackMembers, error) {
-	var out StackMembers
-	if err := c.getOne(fmt.Sprintf("/network-monitoring/v1/stack/%s/members", serial), nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-// GetSwitchVSX returns VSX peering details for a given switch serial.
-func (c *Client) GetSwitchVSX(serial string) (*SwitchVSX, error) {
-	var out SwitchVSX
-	if err := c.getOne(fmt.Sprintf("/network-monitoring/v1/switches/%s/vsx", serial), nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-// ListAPs returns every access point in the account, online and offline,
-// optionally server-side scoped to siteIDs (nil/empty for every site).
-func (c *Client) ListAPs(siteIDs []string) ([]AccessPoint, error) {
-	out, _, err := c.ListAPsWithRaw(siteIDs)
-	return out, err
-}
-
-// ListAPsWithRaw is ListAPs but also returns each item's raw JSON body
-// (same order); see ListSwitchesWithRaw.
-func (c *Client) ListAPsWithRaw(siteIDs []string) ([]AccessPoint, []json.RawMessage, error) {
-	filter := "status in ('ONLINE','OFFLINE')"
-	if len(siteIDs) > 0 {
-		quoted := make([]string, len(siteIDs))
-		for i, id := range siteIDs {
-			quoted[i] = "'" + id + "'"
-		}
-		filter += " and siteId in (" + strings.Join(quoted, ",") + ")"
-	}
-	query := url.Values{"filter": {filter}}
-	raw, err := c.paginate("/network-monitoring/v1/aps", query, true)
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []AccessPoint
-	if err := c.unmarshalPage(raw, &out); err != nil {
-		return nil, nil, err
-	}
-	return out, raw, nil
-}
-
-// ListRadios returns every radio across all access points.
-func (c *Client) ListRadios() ([]Radio, error) {
-	raw, err := c.paginate("/network-monitoring/v1/radios", nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []Radio
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListWLANs returns every configured WLAN (SSID) in the account.
-func (c *Client) ListWLANs() ([]APWLAN, error) {
-	raw, err := c.paginate("/network-monitoring/v1/wlans", nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []APWLAN
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListBSSIDs returns every broadcast BSSID across all radios.
-func (c *Client) ListBSSIDs() ([]BSSID, error) {
-	raw, err := c.paginate("/network-monitoring/v1/bssids", nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []BSSID
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListSwarms returns every IAP mesh swarm (cluster) in the account.
-func (c *Client) ListSwarms() ([]Swarm, error) {
-	raw, err := c.paginate("/network-monitoring/v1/swarms", nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []Swarm
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListAPWLANs returns the WLANs broadcast by a specific access point.
-func (c *Client) ListAPWLANs(serial string) ([]APWLAN, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/aps/%s/wlans", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []APWLAN
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListAPPorts returns the wired ports of a specific access point.
-func (c *Client) ListAPPorts(serial string) ([]APPort, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/aps/%s/ports", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []APPort
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListAPTunnels returns the tunnels (e.g. to a mobility conductor
-// or gateway) of a specific access point.
-func (c *Client) ListAPTunnels(serial string) ([]APTunnel, error) {
-	// Cursor-paginated per the API reference (limit 0-1000), not offset.
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/aps/%s/tunnels", serial), nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []APTunnel
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListGateways returns every gateway in the account.
-func (c *Client) ListGateways() ([]Gateway, error) {
-	out, _, err := c.ListGatewaysWithRaw()
-	return out, err
-}
-
-// ListGatewaysWithRaw is ListGateways but also returns each item's raw
-// JSON body (same order); see ListSwitchesWithRaw.
-func (c *Client) ListGatewaysWithRaw() ([]Gateway, []json.RawMessage, error) {
-	raw, err := c.paginate("/network-monitoring/v1/gateways", nil, true)
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []Gateway
-	if err := c.unmarshalPage(raw, &out); err != nil {
-		return nil, nil, err
-	}
-	return out, raw, nil
-}
-
-// ListGatewayUplinks returns WAN uplinks for a specific gateway.
-func (c *Client) ListGatewayUplinks(serial string) ([]GatewayUplink, error) {
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/gateways/%s/uplinks", serial), nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []GatewayUplink
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListGatewayVLANs returns VLANs configured on a specific gateway.
-func (c *Client) ListGatewayVLANs(serial string) ([]GatewayVLAN, error) {
-	raw, err := c.paginateWithLimit(fmt.Sprintf("/network-monitoring/v1/gateways/%s/vlans", serial), nil, true, gatewayVLANPageLimit)
-	if err != nil {
-		return nil, err
-	}
-	var out []GatewayVLAN
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListGatewayPorts returns physical ports on a specific gateway.
-func (c *Client) ListGatewayPorts(serial string) ([]GatewayPort, error) {
-	// Cursor-paginated per the API reference (limit 0-1000) not offset.
-	raw, err := c.paginate(fmt.Sprintf("/network-monitoring/v1/gateways/%s/ports", serial), nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []GatewayPort
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListClients returns unified (wired + wireless) client in the account.
-func (c *Client) ListClients() ([]ClientDevice, error) {
-	raw, err := c.paginate("/network-monitoring/v1/clients", nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []ClientDevice
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// ListNeighbors returns LLDP/CDP-like
-// neighbor adjacencies for a device serial.
-func (c *Client) ListNeighbors(serial string) ([]Neighbor, error) {
-	body, err := c.get(fmt.Sprintf("/network-monitoring/v1/neighbours/%s", serial), nil)
-	if err != nil {
-		return nil, err
-	}
-	return parseNeighborsResponse(body)
-}
-
-func parseNeighborsResponse(body []byte) ([]Neighbor, error) {
-	var arr []Neighbor
-	if err := json.Unmarshal(body, &arr); err == nil {
-		return arr, nil
-	}
-
-	var env listEnvelope
-	if err := json.Unmarshal(body, &env); err == nil {
-		itemsRaw := env.Items
-		if len(itemsRaw) == 0 && env.Response != nil {
-			itemsRaw = env.Response.Items
-		}
-		if len(itemsRaw) > 0 {
-			var out []Neighbor
-			if err := json.Unmarshal(itemsRaw, &out); err == nil {
-				return out, nil
-			}
+// counts returns the breakdown as grade -> count, skipping unnamed or
+// absent entries.
+func (h healthGroups) counts() map[string]int {
+	out := map[string]int{}
+	for _, g := range h.Groups {
+		if g.Name != "" && g.Value != nil {
+			out[g.Name] = *g.Value
 		}
 	}
-
-	var byKey map[string]json.RawMessage
-	if err := json.Unmarshal(body, &byKey); err == nil {
-		out := make([]Neighbor, 0, len(byKey))
-		for _, raw := range byKey {
-			var n Neighbor
-			if err := json.Unmarshal(raw, &n); err == nil {
-				out = append(out, n)
-			}
-		}
-		return out, nil
-	}
-
-	return nil, fmt.Errorf("parsing neighbors response: unrecognized shape: %s", truncateBody(body))
+	return out
 }
 
-// ListSites returns every site (scope-management object) in account.
-func (c *Client) ListSites() ([]Site, error) {
-	raw, err := c.paginateWithLimit("/network-config/v1/sites", nil, false, configPageLimit)
-	if err != nil {
-		return nil, err
-	}
-	var out []Site
-	return out, c.unmarshalPage(raw, &out)
-}
-
-// SiteHealth is a "GET /network-monitoring/v1/sites-health" list item
-// (the "List of sites with health overview" endpoint).
+// SiteHealth is a "GET /network-monitoring/v1/sites-health" list item:
+// id is the site identifier; health, device and client health are
+// counts per grade.
 type SiteHealth struct {
-	SiteID       string `json:"siteId"`
-	SiteName     string `json:"siteName"`
-	SiteHealth   string `json:"siteHealth"`
-	DeviceHealth string `json:"deviceHealth"`
-	ClientHealth string `json:"clientHealth"`
-}
-
-// ListSitesHealth returns the health overview for every site in account.
-func (c *Client) ListSitesHealth() ([]SiteHealth, error) {
-	raw, err := c.paginate("/network-monitoring/v1/sites-health", nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []SiteHealth
-	return out, c.unmarshalPage(raw, &out)
+	ID       string       `json:"id"`
+	SiteName string       `json:"siteName"`
+	Health   healthGroups `json:"health"`
+	Devices  struct {
+		Count  *int         `json:"count"`
+		Health healthGroups `json:"health"`
+	} `json:"devices"`
+	Clients struct {
+		Count  *int         `json:"count"`
+		Health healthGroups `json:"health"`
+	} `json:"clients"`
+	Alerts struct {
+		TotalCount *int `json:"totalCount"`
+	} `json:"alerts"`
 }
 
 // SiteDeviceHealth is a "GET /network-monitoring/v1/sites-device-health"
-// list item (the "List of sites with device health" endpoint): a
-// per-site breakdown of health by device category, complementing
-// SiteHealth's overall/device/client rollup.
+// list item: per device type (e.g. Access Points), counts per grade.
 type SiteDeviceHealth struct {
-	SiteID        string `json:"siteId"`
-	SiteName      string `json:"siteName"`
-	DeviceHealth  string `json:"deviceHealth"`
-	APHealth      string `json:"apHealth"`
-	SwitchHealth  string `json:"switchHealth"`
-	GatewayHealth string `json:"gatewayHealth"`
-	BridgeHealth  string `json:"bridgeHealth"`
+	ID          string `json:"id"`
+	SiteName    string `json:"siteName"`
+	DeviceTypes []struct {
+		Name   string       `json:"name"`
+		Health healthGroups `json:"health"`
+	} `json:"deviceTypes"`
 }
 
-// ListSitesDeviceHealth returns the per-device-category health
-// breakdown for every site in the account.
-func (c *Client) ListSitesDeviceHealth() ([]SiteDeviceHealth, error) {
-	raw, err := c.paginate("/network-monitoring/v1/sites-device-health", nil, false)
+// Endpoint path templates. They are the stable endpoint keys of the
+// collection outcome report and request statistics.
+const (
+	epSites             = "/network-config/v1/sites"
+	epDeviceGroups      = "/network-config/v1/device-groups"
+	epSitesHealth       = "/network-monitoring/v1/sites-health"
+	epSitesDeviceHealth = "/network-monitoring/v1/sites-device-health"
+	epSwitches          = "/network-monitoring/v1/switches"
+	epSwitchInterfaces  = "/network-monitoring/v1/switches/{serial}/interfaces"
+	epSwitchVLANs       = "/network-monitoring/v1/switches/{serial}/vlans"
+	epSwitchHardware    = "/network-monitoring/v1/switches/{serial}/hardware-categories"
+	epSwitchLAG         = "/network-monitoring/v1/switches/{serial}/lag"
+	epSwitchVSX         = "/network-monitoring/v1/switches/{serial}/vsx"
+	epStackMembers      = "/network-monitoring/v1/stack/{stack}/members"
+	epAPs               = "/network-monitoring/v1/aps"
+	epAPPorts           = "/network-monitoring/v1/aps/{serial}/ports"
+	epAPTunnels         = "/network-monitoring/v1/aps/{serial}/tunnels"
+	epAPWLANs           = "/network-monitoring/v1/aps/{serial}/wlans"
+	epRadios            = "/network-monitoring/v1/radios"
+	epWLANs             = "/network-monitoring/v1/wlans"
+	epBSSIDs            = "/network-monitoring/v1/bssids"
+	epSwarms            = "/network-monitoring/v1/swarms"
+	epGateways          = "/network-monitoring/v1/gateways"
+	epGatewayPorts      = "/network-monitoring/v1/gateways/{serial}/ports"
+	epGatewayVLANs      = "/network-monitoring/v1/gateways/{serial}/vlans"
+	epGatewayUplinks    = "/network-monitoring/v1/gateways/{serial}/uplinks"
+	epClients           = "/network-monitoring/v1/clients"
+	epNeighbors         = "/network-monitoring/v1/neighbours/{serial}"
+	epUnmanagedDevice   = "/network-monitoring/v1/unmanaged-device/{mac}"
+	epIsolatedDevices   = "/network-monitoring/v1/isolated-devices/{site}"
+	epConfigHealthSum   = "/network-monitoring/v1/config-health/{serial}/summary"
+	epConfigHealthIssue = "/network-monitoring/v1/config-health/{serial}/issues"
+)
+
+// listTyped decodes raw items into a typed slice and returns both.
+func listTyped[T any](tmpl string, raw []json.RawMessage, err error) ([]T, []json.RawMessage, error) {
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []T
+	if err := decodeItems(tmpl, raw, &out); err != nil {
+		return nil, nil, err
+	}
+	return out, raw, nil
+}
+
+// listSingle fetches an endpoint documented without pagination that
+// returns a list envelope, a bare array or a single bare object (read
+// as a one-item list).
+func (c *Client) listSingle(ctx context.Context, tmpl string, args ...string) ([]json.RawMessage, error) {
+	body, err := c.get(ctx, tmpl, args, nil)
 	if err != nil {
 		return nil, err
 	}
-	var out []SiteDeviceHealth
-	return out, c.unmarshalPage(raw, &out)
+	items, _, _, derr := decodePage(body)
+	if derr == nil {
+		return items, nil
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(body, &obj) == nil && len(obj) > 0 {
+		return []json.RawMessage{json.RawMessage(body)}, nil
+	}
+	return nil, &APIError{Method: http.MethodGet, Endpoint: tmpl, Kind: kindDecode, Detail: derr.Error()}
 }
 
-// GetUnmanagedDevice returns Central's detail record for an unmanaged
-// device detected via LLDP/CDP (see the "Unmanaged" neighbor type in
-// ListNeighbors/TransformNeighbors), identified by its
-// MAC address and site.
-func (c *Client) GetUnmanagedDevice(macAddress, siteID string) (map[string]any, error) {
-	body, err := c.get(fmt.Sprintf("/network-monitoring/v1/unmanaged-device/%s", macAddress), url.Values{"site-id": {siteID}})
+// ListSites returns every site of the account.
+func (c *Client) ListSites(ctx context.Context) ([]Site, error) {
+	raw, err := c.listOffset(ctx, epSites, nil, nil, configPageLimit)
+	out, _, err := listTyped[Site](epSites, raw, err)
+	return out, err
+}
+
+// ListDeviceGroups returns every device group of the account.
+func (c *Client) ListDeviceGroups(ctx context.Context) ([]DeviceGroup, error) {
+	raw, err := c.listOffset(ctx, epDeviceGroups, nil, nil, configPageLimit)
+	out, _, err := listTyped[DeviceGroup](epDeviceGroups, raw, err)
+	return out, err
+}
+
+// ListSitesHealth returns the health overview of every site.
+func (c *Client) ListSitesHealth(ctx context.Context) ([]SiteHealth, error) {
+	raw, err := c.listOffset(ctx, epSitesHealth, nil, nil, pageLimit)
+	out, _, err := listTyped[SiteHealth](epSitesHealth, raw, err)
+	return out, err
+}
+
+// ListSitesDeviceHealth returns the per-category device health of
+// every site.
+func (c *Client) ListSitesDeviceHealth(ctx context.Context) ([]SiteDeviceHealth, error) {
+	raw, err := c.listOffset(ctx, epSitesDeviceHealth, nil, nil, pageLimit)
+	out, _, err := listTyped[SiteDeviceHealth](epSitesDeviceHealth, raw, err)
+	return out, err
+}
+
+// ListSwitches returns every switch of the account and each item's raw
+// JSON (same order).
+func (c *Client) ListSwitches(ctx context.Context) ([]Switch, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epSwitches, nil, nil, pageLimit)
+	return listTyped[Switch](epSwitches, raw, err)
+}
+
+// ListSwitchInterfaces returns the interfaces of a switch; queried on a
+// stack conductor it covers every member.
+func (c *Client) ListSwitchInterfaces(ctx context.Context, serial string) ([]SwitchInterface, []json.RawMessage, error) {
+	raw, err := c.listOffset(ctx, epSwitchInterfaces, []string{serial}, nil, pageLimit)
+	return listTyped[SwitchInterface](epSwitchInterfaces, raw, err)
+}
+
+// ListSwitchVLANs returns the VLANs of a switch.
+func (c *Client) ListSwitchVLANs(ctx context.Context, serial string) ([]SwitchVLAN, []json.RawMessage, error) {
+	raw, err := c.listOffset(ctx, epSwitchVLANs, []string{serial}, nil, pageLimit)
+	return listTyped[SwitchVLAN](epSwitchVLANs, raw, err)
+}
+
+// ListSwitchHardware returns the hardware categories of a switch (one
+// per stack member when queried on a conductor).
+func (c *Client) ListSwitchHardware(ctx context.Context, serial string) ([]SwitchHardware, []json.RawMessage, error) {
+	raw, err := c.listSingle(ctx, epSwitchHardware, serial)
+	return listTyped[SwitchHardware](epSwitchHardware, raw, err)
+}
+
+// ListSwitchLAG returns the link aggregation groups of a switch.
+func (c *Client) ListSwitchLAG(ctx context.Context, serial string) ([]SwitchLAG, []json.RawMessage, error) {
+	raw, err := c.listSingle(ctx, epSwitchLAG, serial)
+	return listTyped[SwitchLAG](epSwitchLAG, raw, err)
+}
+
+// GetStackMembers returns the membership of a stack, selected by stack
+// ID or conductor serial and the raw response.
+func (c *Client) GetStackMembers(ctx context.Context, stack string) (*StackMembers, json.RawMessage, error) {
+	body, err := c.get(ctx, epStackMembers, []string{stack}, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out map[string]any
+	var out StackMembers
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("parsing unmanaged device response: %w", err)
+		return nil, nil, &APIError{Method: http.MethodGet, Endpoint: epStackMembers, Kind: kindDecode, Detail: err.Error()}
+	}
+	return &out, json.RawMessage(body), nil
+}
+
+// GetSwitchVSX returns the VSX peering of a switch (all fields empty
+// when VSX is not configured).
+func (c *Client) GetSwitchVSX(ctx context.Context, serial string) (*SwitchVSX, error) {
+	var out SwitchVSX
+	if err := c.getObject(ctx, epSwitchVSX, []string{serial}, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListAPs returns every online and offline access point of the account
+// and each item's raw JSON (same order).
+func (c *Client) ListAPs(ctx context.Context) ([]AccessPoint, []json.RawMessage, error) {
+	query := url.Values{"filter": {"status in ('ONLINE','OFFLINE')"}}
+	raw, err := c.listCursor(ctx, epAPs, nil, query, pageLimit)
+	return listTyped[AccessPoint](epAPs, raw, err)
+}
+
+// ListAPPorts returns the wired ports of an access point.
+func (c *Client) ListAPPorts(ctx context.Context, serial string) ([]APPort, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epAPPorts, []string{serial}, nil, pageLimit)
+	return listTyped[APPort](epAPPorts, raw, err)
+}
+
+// ListAPTunnels returns the tunnels of an access point.
+func (c *Client) ListAPTunnels(ctx context.Context, serial string) ([]APTunnel, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epAPTunnels, []string{serial}, nil, pageLimit)
+	return listTyped[APTunnel](epAPTunnels, raw, err)
+}
+
+// ListAPWLANs returns the WLANs broadcast by an access point.
+func (c *Client) ListAPWLANs(ctx context.Context, serial string) ([]APWLAN, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epAPWLANs, []string{serial}, nil, pageLimit)
+	return listTyped[APWLAN](epAPWLANs, raw, err)
+}
+
+// ListRadios returns every radio of the account.
+func (c *Client) ListRadios(ctx context.Context) ([]Radio, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epRadios, nil, nil, pageLimit)
+	return listTyped[Radio](epRadios, raw, err)
+}
+
+// ListWLANs returns every WLAN of the account.
+func (c *Client) ListWLANs(ctx context.Context) ([]APWLAN, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epWLANs, nil, nil, pageLimit)
+	return listTyped[APWLAN](epWLANs, raw, err)
+}
+
+// ListBSSIDs returns every BSSID of the account.
+func (c *Client) ListBSSIDs(ctx context.Context) ([]BSSID, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epBSSIDs, nil, nil, pageLimit)
+	return listTyped[BSSID](epBSSIDs, raw, err)
+}
+
+// ListSwarms returns every access point swarm of the account.
+func (c *Client) ListSwarms(ctx context.Context) ([]Swarm, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epSwarms, nil, nil, pageLimit)
+	return listTyped[Swarm](epSwarms, raw, err)
+}
+
+// ListGateways returns every gateway of the account and each item's
+// raw JSON (same order).
+func (c *Client) ListGateways(ctx context.Context) ([]Gateway, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epGateways, nil, nil, pageLimit)
+	return listTyped[Gateway](epGateways, raw, err)
+}
+
+// ListGatewayPorts returns the physical ports of a gateway.
+func (c *Client) ListGatewayPorts(ctx context.Context, serial string) ([]GatewayPort, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epGatewayPorts, []string{serial}, nil, pageLimit)
+	return listTyped[GatewayPort](epGatewayPorts, raw, err)
+}
+
+// ListGatewayVLANs returns the VLANs of a gateway.
+func (c *Client) ListGatewayVLANs(ctx context.Context, serial string) ([]GatewayVLAN, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epGatewayVLANs, []string{serial}, nil, gatewayVLANPageLimit)
+	return listTyped[GatewayVLAN](epGatewayVLANs, raw, err)
+}
+
+// ListGatewayUplinks returns the uplinks of a gateway.
+func (c *Client) ListGatewayUplinks(ctx context.Context, serial string) ([]GatewayUplink, []json.RawMessage, error) {
+	raw, err := c.listSingle(ctx, epGatewayUplinks, serial)
+	return listTyped[GatewayUplink](epGatewayUplinks, raw, err)
+}
+
+// ListClients returns the connected wired and wireless clients of the
+// account.
+func (c *Client) ListClients(ctx context.Context) ([]ClientDevice, []json.RawMessage, error) {
+	raw, err := c.listCursor(ctx, epClients, nil, nil, pageLimit)
+	return listTyped[ClientDevice](epClients, raw, err)
+}
+
+// ListNeighbors returns the neighbor adjacencies of a device and the
+// raw response body.
+func (c *Client) ListNeighbors(ctx context.Context, serial string) ([]Neighbor, json.RawMessage, error) {
+	body, err := c.get(ctx, epNeighbors, []string{serial}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, err := parseNeighborsResponse(body)
+	if err != nil {
+		return nil, nil, &APIError{Method: http.MethodGet, Endpoint: epNeighbors, Kind: kindDecode, Detail: err.Error()}
+	}
+	return out, json.RawMessage(body), nil
+}
+
+// parseNeighborsResponse reads the documented neighbor response, an
+// object {id, type, neighbours: [...]} and also accepts a bare array
+// or a list envelope. Any other shape is an error, never an empty list.
+func parseNeighborsResponse(body []byte) ([]Neighbor, error) {
+	var doc struct {
+		Neighbours *[]json.RawMessage `json:"neighbours"`
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(body, &doc); err == nil && doc.Neighbours != nil {
+		items = *doc.Neighbours
+	} else {
+		var derr error
+		if items, _, _, derr = decodePage(body); derr != nil {
+			return nil, derr
+		}
+	}
+	var out []Neighbor
+	if err := decodeItems(epNeighbors, items, &out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-// ListIsolatedDevices returns Central's isolated-device report for site.
-func (c *Client) ListIsolatedDevices(siteID string) ([]map[string]any, error) {
-	body, err := c.get(fmt.Sprintf("/network-monitoring/v1/isolated-devices/%s", siteID), nil)
-	if err != nil {
+// GetUnmanagedDevice returns the detail record of an unmanaged device
+// observed through a neighbor protocol, by MAC address and site.
+func (c *Client) GetUnmanagedDevice(ctx context.Context, macAddress, siteID string) (map[string]any, error) {
+	var out map[string]any
+	if err := c.getObject(ctx, epUnmanagedDevice, []string{macAddress}, url.Values{"site-id": {siteID}}, &out); err != nil {
 		return nil, err
 	}
+	return out, nil
+}
+
+// ListIsolatedDevices returns the isolated-device report of a site.
+func (c *Client) ListIsolatedDevices(ctx context.Context, siteID string) ([]map[string]any, error) {
 	var wrapper struct {
 		IsolatedDevices []map[string]any `json:"isolatedDevices"`
 	}
-	if err := json.Unmarshal(body, &wrapper); err != nil {
-		return nil, fmt.Errorf("parsing isolated devices response: %w", err)
+	if err := c.getObject(ctx, epIsolatedDevices, []string{siteID}, nil, &wrapper); err != nil {
+		return nil, err
 	}
 	return wrapper.IsolatedDevices, nil
 }
 
-// ListDeviceGroups returns every device group
-// (config-managed device collection) in the account.
-func (c *Client) ListDeviceGroups() ([]DeviceGroup, error) {
-	raw, err := c.paginateWithLimit("/network-config/v1/device-groups", nil, false, configPageLimit)
-	if err != nil {
-		return nil, err
-	}
-	var out []DeviceGroup
-	return out, c.unmarshalPage(raw, &out)
-}
-
 // GetConfigHealthSummary returns the configuration compliance summary
-// for a device serial.
-func (c *Client) GetConfigHealthSummary(serial string) (*ConfigHealthSummary, error) {
+// of a device.
+func (c *Client) GetConfigHealthSummary(ctx context.Context, serial string) (*ConfigHealthSummary, error) {
 	var out ConfigHealthSummary
-	if err := c.getOne(fmt.Sprintf("/network-monitoring/v1/config-health/%s/summary", serial), nil, &out); err != nil {
+	if err := c.getObject(ctx, epConfigHealthSum, []string{serial}, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// GetConfigHealthIssues returns the active configuration issues
-// for a device serial.
-func (c *Client) GetConfigHealthIssues(serial string) (*ConfigHealthIssue, error) {
+// GetConfigHealthIssues returns the active configuration issues of a
+// device.
+func (c *Client) GetConfigHealthIssues(ctx context.Context, serial string) (*ConfigHealthIssue, error) {
 	var out ConfigHealthIssue
-	if err := c.getOne(fmt.Sprintf("/network-monitoring/v1/config-health/%s/issues", serial), nil, &out); err != nil {
+	if err := c.getObject(ctx, epConfigHealthIssue, []string{serial}, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

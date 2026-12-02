@@ -1,228 +1,383 @@
-// flags.go - CLI flag parsing for the HPE Aruba Networking Central
-// OSIRIS JSON producer.
+// flags.go - CLI flag and credential resolution for the HPE Aruba
+// Networking Central OSIRIS JSON producer.
 //
-// Authentication requires an API Gateway application
-// (client_id/client_secret) and a token pair
-// (access_token/refresh_token) created once via the Central UI or the
-// standard OAuth2 authorization-code browser flow. This producer
-// only performs the machine-to-machine calls: it uses the access token
-// as-is and refreshes it (grant_type=refresh_token) when the
-// API returns 401.
+// There are deliberately no flags carrying secrets: flag values are
+// visible to every local user and end up in shell history.
+// Credentials come from exactly one source, in this order:
 //
-// Deliberately no --client-id/--client-secret/--access-token/--refresh-token
-// flags: CLI flag values are visible to any local user via `ps` and get
-// written to shell history. Credentials are instead read from
-// --token-file (in case you run scheduled jobs), environment variables,
-// or for whichever of those two are still missing an interactive
-// /dev/tty prompt (see tty.go) that never echoes secrets and never
-// persists what was typed unless --token-file was also given.
+//  1. --token-file (or ARUBA_CENTRAL_TOKEN_FILE): a JSON file that must
+//     be a regular file readable by its owner only (mode 0600);
+//  2. the ARUBA_CENTRAL_CLIENT_ID / ARUBA_CENTRAL_CLIENT_SECRET /
+//     ARUBA_CENTRAL_ACCESS_TOKEN / ARUBA_CENTRAL_WORKSPACE_ID
+//     environment variables;
+//  3. interactive prompts on the controlling terminal (tty.go).
+//
+// Fields are never merged across sources, so incompatible credentials
+// cannot be combined by accident. The file is only read: the producer
+// never writes credentials or tokens back to disk.
+//
+// The authentication mode (auth.go) is --auth-mode, else
+// ARUBA_CENTRAL_AUTH_MODE, else the file's auth_mode, else inferred
+// when unambiguous: a workspace_id with client credentials is glp,
+// client credentials are central, a lone access token is token. A
+// refresh_token is a Classic Central credential and is rejected.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
 	"os"
+	"runtime"
 	"strings"
 
 	"go.osirisjson.org/producers/pkg/osirismeta"
+	"go.osirisjson.org/producers/pkg/sdk"
 )
 
-// tokenFileContents is the on-disk JSON shape for --token-file.
-// client_id/client_secret are optional in the file (may be supplied via
-// flags or environment instead) but are included so a
-// single file is portable.
+// errClassicCredentials explains why a refresh token is rejected.
+var errClassicCredentials = errors.New("a refresh_token is a Classic Central API Gateway credential, which HPE documents as incompatible with New Central. Create a Central personal API client (client_id/client_secret) in HPE GreenLake and use --auth-mode central")
+
+// tokenFileContents is the on-disk JSON shape of --token-file.
 type tokenFileContents struct {
+	AuthMode     string `json:"auth_mode,omitempty"`
 	ClientID     string `json:"client_id,omitempty"`
 	ClientSecret string `json:"client_secret,omitempty"`
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
+	AccessToken  string `json:"access_token,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	WorkspaceID  string `json:"workspace_id,omitempty"`
+	SourceID     string `json:"source_id,omitempty"`
 }
 
-// ParseFlags parses CLI flags for the Aruba Central producer
-// and returns a Config.
-func ParseFlags(args []string) (*Config, error) {
+// cliOptions are the parsed flags before credential resolution.
+type cliOptions struct {
+	cluster         string
+	baseURL         string
+	tokenFile       string
+	authMode        string
+	workspaceID     string
+	sourceID        string
+	sites           string
+	all             bool
+	output          string
+	safeFail        string
+	purpose         string
+	includeRawBody  bool
+	requireComplete bool
+
+	// explicit records the flags given on the command line (not taken
+	// from an environment default).
+	explicit map[string]bool
+}
+
+// parseOptions parses the command line without any I/O.
+func parseOptions(args []string) (*cliOptions, error) {
 	fs := flag.NewFlagSet("osirisjson-producer hpe arubacentral", flag.ContinueOnError)
-
-	var (
-		cluster        string
-		baseURL        string
-		tokenFile      string
-		sites          string
-		all            bool
-		output         string
-		safeFail       string
-		purposeStr     string
-		includeRawBody bool
-	)
-
-	fs.StringVar(&cluster, "cluster", envOrDefault("ARUBA_CENTRAL_CLUSTER", ""), "Aruba Central cluster short code (e.g. eu, eucentral3, prod, uswest4); see --help for the full list")
-	fs.StringVar(&baseURL, "base-url", envOrDefault("ARUBA_CENTRAL_BASE_URL", ""), "override the API Gateway base URL (takes precedence over --cluster)")
-	fs.StringVar(&tokenFile, "token-file", envOrDefault("ARUBA_CENTRAL_TOKEN_FILE", ""), "JSON file with {client_id, client_secret, access_token, refresh_token}; rewritten in place when the access token is refreshed")
-	fs.StringVar(&sites, "site", "", "comma-separated site name(s) to collect (optional; empty = every site reachable by the credential)")
-	fs.BoolVar(&all, "all", false, "auto-discover and export every accessible site non-interactively (skips the site picker; mutually exclusive with --site)")
-	fs.StringVar(&output, "o", "", fmt.Sprintf("output directory - every run writes <output-dir>/<site-name>/hpe-arubacentral-<timestamp>-<site-name>.json, created if missing and reused if it already exists (default: %q in the current directory)", defaultOutputDir))
-	fs.StringVar(&output, "output", "", "output directory, see -o")
-	fs.StringVar(&safeFail, "safe-failure-mode", "fail-closed", "secret handling: fail-closed, log-and-redact, or off")
-	fs.StringVar(&purposeStr, "purpose", "", "OSIRIS JSON spec chapter 13.1.3 output grade: documentation (default) or audit")
-	fs.BoolVar(&includeRawBody, "include-raw-body", false, "attach full API response body under extensions[\"osiris.hpe.arubacentral\"].raw (audit mode only; lossless fallback for still OSIRIS unmodelled fields)")
-
+	fs.SetOutput(io.Discard)
+	o := &cliOptions{}
+	fs.StringVar(&o.cluster, "cluster", envOrDefault("ARUBA_CENTRAL_CLUSTER", ""), "cluster short code")
+	fs.StringVar(&o.baseURL, "base-url", envOrDefault("ARUBA_CENTRAL_BASE_URL", ""), "API base URL (https origin)")
+	fs.StringVar(&o.tokenFile, "token-file", envOrDefault("ARUBA_CENTRAL_TOKEN_FILE", ""), "credential file")
+	fs.StringVar(&o.authMode, "auth-mode", envOrDefault("ARUBA_CENTRAL_AUTH_MODE", ""), "central, glp or token")
+	fs.StringVar(&o.workspaceID, "workspace-id", envOrDefault("ARUBA_CENTRAL_WORKSPACE_ID", ""), "GreenLake workspace ID (glp mode)")
+	fs.StringVar(&o.sourceID, "source-id", envOrDefault("ARUBA_CENTRAL_SOURCE_ID", ""), "non-secret identifier of the Central instance")
+	fs.StringVar(&o.sites, "site", "", "comma-separated site names or site IDs")
+	fs.BoolVar(&o.all, "all", false, "every site, non-interactively")
+	fs.StringVar(&o.output, "o", "", "output directory")
+	fs.StringVar(&o.output, "output", "", "output directory")
+	fs.StringVar(&o.safeFail, "safe-failure-mode", sdk.FailClosed, "fail-closed or log-and-redact")
+	fs.StringVar(&o.purpose, "purpose", "", "documentation or audit")
+	fs.BoolVar(&o.includeRawBody, "include-raw-body", false, "attach redacted raw API items (audit only)")
+	fs.BoolVar(&o.requireComplete, "require-complete", false, "treat a partial site collection as a failure")
 	if err := fs.Parse(args); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w (run with --help for usage)", err)
 	}
-
-	switch safeFail {
-	case "fail-closed", "log-and-redact", "off":
+	o.explicit = map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { o.explicit[f.Name] = true })
+	if fs.NArg() > 0 {
+		return nil, fmt.Errorf("unexpected argument %q (run with --help for usage)", fs.Arg(0))
+	}
+	switch o.safeFail {
+	case sdk.FailClosed, sdk.LogAndRedact:
+	case sdk.Off:
+		return nil, fmt.Errorf("--safe-failure-mode off is no longer supported: secrets are never exported; use fail-closed (default) or log-and-redact")
 	default:
-		return nil, fmt.Errorf("invalid --safe-failure-mode value %q: must be fail-closed, log-and-redact, or off", safeFail)
+		return nil, fmt.Errorf("invalid --safe-failure-mode %q: must be fail-closed or log-and-redact", o.safeFail)
 	}
-
-	if all && sites != "" {
+	if o.all && o.sites != "" {
 		return nil, fmt.Errorf("--all and --site are mutually exclusive: use one")
 	}
+	return o, nil
+}
 
-	purpose, err := osirismeta.ParsePurpose(purposeStr)
+// ParseFlags parses CLI flags, resolves credentials and the API base
+// URL, creates the run's single authenticated client and resolves the
+// selected sites. The returned client is shared by the whole run.
+func ParseFlags(ctx context.Context, args []string, logger *slog.Logger) (*Config, *Client, error) {
+	o, err := parseOptions(args)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	purposeString := purpose.String()
-
-	creds := Credentials{
-		ClientID:     envOrDefault("ARUBA_CENTRAL_CLIENT_ID", ""),
-		ClientSecret: envOrDefault("ARUBA_CENTRAL_CLIENT_SECRET", ""),
-		AccessToken:  envOrDefault("ARUBA_CENTRAL_ACCESS_TOKEN", ""),
-		RefreshToken: envOrDefault("ARUBA_CENTRAL_REFRESH_TOKEN", ""),
-	}
-
-	if tokenFile != "" {
-		loaded, err := loadTokenFile(tokenFile)
-		if err != nil {
-			return nil, fmt.Errorf("loading --token-file %q: %w", tokenFile, err)
-		}
-		if creds.ClientID == "" {
-			creds.ClientID = loaded.ClientID
-		}
-		if creds.ClientSecret == "" {
-			creds.ClientSecret = loaded.ClientSecret
-		}
-		if creds.AccessToken == "" {
-			creds.AccessToken = loaded.AccessToken
-		}
-		if creds.RefreshToken == "" {
-			creds.RefreshToken = loaded.RefreshToken
-		}
-		creds.TokenFile = tokenFile
-	}
-
-	// Whatever --token-file/environment variables didn't provide is
-	// asked for interactively (see tty.go); nothing typed there is
-	// written to disk unless --token-file was also given.
-	creds, err = resolveCredentialsInteractive(creds)
+	purpose, err := osirismeta.ParsePurpose(o.purpose)
 	if err != nil {
-		return nil, err
+		return nil, nil, usageError(err)
+	}
+	if o.includeRawBody && purpose.String() != "audit" {
+		logger.Warn("--include-raw-body is ignored without --purpose audit")
 	}
 
-	// Resolve base URL: explicit --base-url wins, then --cluster lookup,
-	// then auto-detection by probing every known cluster with the
-	// access token (each cluster is an independent API Gateway that
-	// rejects tokens minted for any other cluster, so the one that
-	// accepts it is the account's home cluster).
-	resolvedBaseURL := strings.TrimRight(baseURL, "/")
-	resolvedCluster := cluster
-	if resolvedBaseURL == "" && cluster != "" {
-		url, ok := ClusterBaseURL(cluster)
+	auth, fileSourceID, err := resolveAuth(o, logger, promptVisible, promptHidden)
+	if err != nil {
+		return nil, nil, err
+	}
+	sourceID := o.sourceID
+	if sourceID == "" {
+		sourceID = fileSourceID
+	}
+	if err := validateSourceID(sourceID); err != nil {
+		return nil, nil, usageError(err)
+	}
+	ts, err := newTokenSource(auth)
+	if err != nil {
+		return nil, nil, usageError(err)
+	}
+
+	baseURL, cluster := "", o.cluster
+	switch {
+	case o.baseURL != "":
+		if baseURL, err = validateBaseURL(o.baseURL); err != nil {
+			return nil, nil, usageError(err)
+		}
+		cluster = ""
+	case o.cluster != "":
+		u, ok := ClusterBaseURL(o.cluster)
 		if !ok {
-			return nil, fmt.Errorf("unknown --cluster %q; run 'osirisjson-producer hpe arubacentral --help' for the list of valid cluster codes", cluster)
+			return nil, nil, usageError(fmt.Errorf("unknown --cluster %q; run 'osirisjson-producer hpe arubacentral --help' for the list of valid cluster codes", o.cluster))
 		}
-		resolvedBaseURL = url
-	}
-	if resolvedBaseURL == "" {
-		fmt.Fprintln(os.Stderr, "no --cluster/--base-url given; detecting cluster from the access token...")
-		detectedCluster, detectedURL, err := DetectCluster(creds.AccessToken)
+		baseURL = u
+	default:
+		logger.Info("no --cluster or --base-url given; detecting the cluster from the access token")
+		token, _, err := ts.Token(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("cluster auto-detection failed: %w", err)
+			return nil, nil, fmt.Errorf("obtaining an access token: %w", err)
 		}
-		fmt.Fprintf(os.Stderr, "detected cluster %q (%s); pass --cluster %s next time to skip detection\n", detectedCluster, detectedURL, detectedCluster)
-		resolvedBaseURL = detectedURL
-		resolvedCluster = detectedCluster
+		cluster, baseURL, err = DetectCluster(ctx, token)
+		if err != nil {
+			return nil, nil, fmt.Errorf("cluster auto-detection failed: %w", err)
+		}
+		logger.Info("detected cluster; pass --cluster next time to skip detection", "cluster", cluster, "base_url", baseURL)
 	}
 
-	outputDir := output
+	outputDir := o.output
 	if outputDir == "" {
 		outputDir = defaultOutputDir
 	}
-
 	cfg := &Config{
-		BaseURL:         resolvedBaseURL,
-		Cluster:         resolvedCluster,
-		Credentials:     creds,
+		BaseURL:         baseURL,
+		Cluster:         cluster,
+		Auth:            auth,
+		SourceID:        sourceID,
 		OutputDir:       outputDir,
-		SafeFailureMode: safeFail,
-		Purpose:         purposeString,
-		IncludeRawBody:  includeRawBody,
+		SafeFailureMode: o.safeFail,
+		Purpose:         purpose.String(),
+		IncludeRawBody:  o.includeRawBody && purpose.String() == "audit",
+		RequireComplete: o.requireComplete,
 	}
+	client := NewClient(baseURL, ts, logger)
 
-	// --all skips the picker entirely (non-interactive: every site,
-	// no TTY needed). Otherwise, when --site is not given, list the
-	// account's sites and let the user pick a subset interactively
-	// instead of silently collecting everything.
-	var siteList []string
-	if all {
-		siteList, err = resolveAllSites(cfg)
-	} else {
-		siteList, err = resolveSites(cfg, sites)
+	sites, err := client.ListSites(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing sites failed, no site can be resolved: %w", err)
+	}
+	if len(sites) == 0 {
+		return nil, nil, fmt.Errorf("the account has no sites, nothing to collect")
+	}
+	switch {
+	case o.all:
+		cfg.Sites = allSiteRefs(sites)
+	case o.sites != "":
+		if cfg.Sites, err = resolveSiteSelectors(sites, splitList(o.sites)); err != nil {
+			err = usageError(err)
+		}
+	default:
+		cfg.Sites, err = selectSitesInteractive(sites, os.Stdin)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	cfg.Sites = siteList
-
-	return cfg, nil
+	return cfg, client, nil
 }
 
-// loadTokenFile reads and parses a --token-file JSON document.
+// resolveAuth resolves the authentication settings and the token
+// file's optional source_id from exactly one credential source.
+func resolveAuth(o *cliOptions, logger *slog.Logger, askVisible, askHidden func(string) (string, error)) (authSettings, string, error) {
+	var file tokenFileContents
+	var s authSettings
+	switch {
+	case o.tokenFile != "":
+		loaded, err := loadTokenFile(o.tokenFile)
+		if err != nil {
+			return s, "", fmt.Errorf("loading --token-file: %w", err)
+		}
+		file = *loaded
+		if credentialEnvSet() {
+			logger.Warn("ARUBA_CENTRAL_CLIENT_* and ARUBA_CENTRAL_ACCESS_TOKEN environment variables are ignored because --token-file is set")
+		}
+	default:
+		file = tokenFileContents{
+			ClientID:     envOrDefault("ARUBA_CENTRAL_CLIENT_ID", ""),
+			ClientSecret: envOrDefault("ARUBA_CENTRAL_CLIENT_SECRET", ""),
+			AccessToken:  envOrDefault("ARUBA_CENTRAL_ACCESS_TOKEN", ""),
+			RefreshToken: envOrDefault("ARUBA_CENTRAL_REFRESH_TOKEN", ""),
+		}
+	}
+	if file.RefreshToken != "" {
+		return s, "", errClassicCredentials
+	}
+	// With --token-file, the file's auth_mode and workspace_id apply
+	// unless the flag is given on the command line: their environment
+	// variables belong to the environment credential source.
+	mode, workspace := o.authMode, o.workspaceID
+	if o.tokenFile != "" {
+		if !o.explicit["auth-mode"] {
+			mode = file.AuthMode
+		}
+		if !o.explicit["workspace-id"] {
+			workspace = file.WorkspaceID
+		}
+	}
+	s = authSettings{
+		Mode:         strings.ToLower(firstNonEmpty(mode, file.AuthMode)),
+		ClientID:     file.ClientID,
+		ClientSecret: file.ClientSecret,
+		AccessToken:  file.AccessToken,
+		WorkspaceID:  firstNonEmpty(workspace, file.WorkspaceID),
+	}
+	if o.tokenFile == "" && s.ClientID == "" && s.ClientSecret == "" && s.AccessToken == "" {
+		var err error
+		if s, err = promptAuth(s, askVisible, askHidden); err != nil {
+			return s, "", err
+		}
+	}
+	if s.Mode == "" {
+		s.Mode = inferAuthMode(s)
+	}
+	if s.Mode == "" {
+		return s, "", fmt.Errorf("no credentials: supply client_id/client_secret (central or glp) or an access token (token) via --token-file, environment or prompt")
+	}
+	// A client-credentials mode always mints its own token; a stored
+	// access token (written by earlier release) is not reused.
+	if s.Mode != authModeToken {
+		s.AccessToken = ""
+	}
+	return s, file.SourceID, nil
+}
+
+// inferAuthMode returns the mode the supplied fields unambiguously
+// describe, or "".
+func inferAuthMode(s authSettings) string {
+	switch {
+	case s.ClientID != "" && s.ClientSecret != "" && s.WorkspaceID != "":
+		return authModeGLP
+	case s.ClientID != "" && s.ClientSecret != "":
+		return authModeCentral
+	case s.AccessToken != "" && s.ClientID == "" && s.ClientSecret == "":
+		return authModeToken
+	}
+	return ""
+}
+
+func credentialEnvSet() bool {
+	for _, k := range []string{"ARUBA_CENTRAL_CLIENT_ID", "ARUBA_CENTRAL_CLIENT_SECRET", "ARUBA_CENTRAL_ACCESS_TOKEN", "ARUBA_CENTRAL_REFRESH_TOKEN"} {
+		if os.Getenv(k) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// maxTokenFileBytes bounds the credential file size.
+const maxTokenFileBytes = 64 << 10
+
+// loadTokenFile reads a --token-file. It must be a regular file (a
+// symbolic link to one is followed) that is not readable or writable
+// by group or others, so a credential store is never silently exposed.
 func loadTokenFile(path string) (*tokenFileContents, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("not a regular file")
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("permissions %04o are too open; restrict it with: chmod 600 %s", fi.Mode().Perm(), path)
+	}
+	data, err := readBounded(f, maxTokenFileBytes)
+	if err != nil {
+		return nil, fmt.Errorf("reading file failed")
 	}
 	var contents tokenFileContents
 	if err := json.Unmarshal(data, &contents); err != nil {
-		return nil, fmt.Errorf("parsing JSON: %w", err)
+		return nil, fmt.Errorf("parsing JSON failed")
 	}
 	return &contents, nil
-}
-
-// saveTokenFile persists a refreshed token pair back to path,
-// preserving the client_id/client_secret fields so the file remains a
-// complete credential set.
-func saveTokenFile(path string, creds Credentials) error {
-	contents := tokenFileContents{
-		ClientID:     creds.ClientID,
-		ClientSecret: creds.ClientSecret,
-		AccessToken:  creds.AccessToken,
-		RefreshToken: creds.RefreshToken,
-	}
-	data, err := json.MarshalIndent(contents, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	return os.WriteFile(path, data, 0600)
 }
 
 // TokenFileTemplate returns a skeleton --token-file JSON document.
 func TokenFileTemplate() string {
 	return `{
+  "auth_mode": "central",
   "client_id": "add-here-your-api-client-id",
   "client_secret": "add-here-your-api-client-secret"
 }
 `
+}
+
+// writeTemplate creates path with the token-file skeleton, mode 0600,
+// failing when the file already exists.
+func writeTemplate(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("%s already exists, not overwriting credentials", path)
+		}
+		return err
+	}
+	if _, err := f.WriteString(TokenFileTemplate()); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// usageError marks err as invalid command-line input (exit status 2).
+func usageError(err error) error { return fmt.Errorf("%w: %w", errUsage, err) }
+
+// splitList splits a comma-separated flag value, trimming blanks.
+func splitList(s string) []string {
+	var out []string
+	for p := range strings.SplitSeq(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // envOrDefault returns the value of the environment variable

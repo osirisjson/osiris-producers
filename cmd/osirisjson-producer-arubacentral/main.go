@@ -73,6 +73,9 @@ func main() {
 
 	if err := arubacentral.Run(args); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		if arubacentral.IsUsageError(err) {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 }
