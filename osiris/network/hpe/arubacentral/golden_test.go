@@ -52,14 +52,29 @@ func (f *fixtureAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.paths = append(f.paths, r.URL.Path)
-	base := filepath.Join(f.dir, filepath.FromSlash(strings.TrimPrefix(r.URL.Path, "/")))
+	// The request path is confined to the scenario directory: a path
+	// that is not local is rejected and every read goes through an
+	// os.Root, which refuses to resolve outside it.
+	rel := filepath.FromSlash(strings.TrimPrefix(r.URL.Path, "/"))
+	if !filepath.IsLocal(rel) {
+		f.t.Errorf("request path %q leaves the fixture directory", r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	root, err := os.OpenRoot(f.dir)
+	if err != nil {
+		f.t.Errorf("open fixture directory: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	defer root.Close()
 	for _, code := range []int{403, 404, 500, 429} {
-		if _, err := os.Stat(base + "." + strconv.Itoa(code)); err == nil {
+		if _, err := root.Stat(rel + "." + strconv.Itoa(code)); err == nil {
 			w.WriteHeader(code)
 			return
 		}
 	}
-	data, err := os.ReadFile(base + ".json")
+	data, err := root.ReadFile(rel + ".json")
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
 		return
