@@ -24,7 +24,7 @@ the release-level index of which producers shipped under each tag.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-29
+## [0.2.0] - 2026-12-02
 
 Correctness, security and interoperability release: the existing
 inventory is now scoped to its site, identified stably, linked port to
@@ -526,5 +526,5 @@ Initial HPE Aruba Networking Central producer release.
   account-scoped, not subscription-scoped.
 
 [Unreleased]: ../../../../CHANGELOG.md
-[0.2.0]: ../../../../CHANGELOG.md#0150---2026-11-29
+[0.2.0]: ../../../../CHANGELOG.md#0150---2026-12-02
 [0.1.0]: ../../../../CHANGELOG.md#064---2026-07-23
