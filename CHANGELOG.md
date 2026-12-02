@@ -3,12 +3,13 @@
 Release-level index for the `go.osirisjson.org/producers` Go module.
 
 The format follows:
-- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Producer versioning follows:
-- [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
-To maintain a consistent line width across `CHANGELOG.md` and all file
-comments (excluding links, code examples, and tables), we adhere to:
+Specification versioning follows:
+- [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+
+To maintain a consistent line width across `CHANGELOG.md` and all
+documents (excluding links, code examples, and tables), we adhere to:
 - [RFC 7994](https://datatracker.ietf.org/doc/html/rfc7994#section-4.3)
 
 A single git tag covers the entire Go module (Go's proxy resolves
@@ -38,6 +39,66 @@ For changes to the OSIRIS JSON specification, core documents and
 OSIRIS JSON core schema itself, see the [OSIRIS JSON Repository](https://github.com/osirisjson/osiris).
 
 ---
+
+## [0.15.0] - 2026-12-02
+
+The HPE Aruba Networking Central OSIRIS JSON producer behavior version
+0.2.0: site-scoped, stably identified and port-level inventory, explicit
+New Central authentication, per-endpoint collection outcomes and safe
+publication. No other OSIRIS JSON producer's emitted documents or
+behavior version changed.
+
+| Producer | Behavior version |
+|----------|------------------|
+| Amazon Web Services OSIRIS JSON producer | 0.2.0 (no change) |
+| Microsoft Azure OSIRIS JSON producer | 0.6.0 (no change) |
+| Cisco APIC OSIRIS JSON producer | 0.4.0 (no change) |
+| Cisco IOS-XE OSIRIS JSON producer | 0.2.0 (no change) |
+| Cisco NX-OS OSIRIS JSON producer | 0.2.1 (no change) |
+| Cisco Catalyst SD-WAN Manager OSIRIS JSON producer | 0.2.0 (no change) |
+| HPE Aruba Networking Central OSIRIS JSON producer | [0.2.0](osiris/network/hpe/arubacentral/CHANGELOG.md#020---2026-12-02) |
+
+### Highlights (HPE Aruba Networking Central 0.2.0)
+- **Security:** log-and-redact replaces every detected secret and the
+  document is scanned again before it is written, `off` is removed,
+  errors carry no response bodies, redirects are never followed, the
+  token file must be private and is never rewritten and documents are
+  published privately and atomically without overwriting.
+- **Authentication:** explicit `--auth-mode central|glp|token`, one
+  token renewed before expiry and shared by the whole run; Classic
+  Central refresh tokens are rejected.
+- **Scope and identity:** sites are resolved by native site ID and
+  account-wide radios, BSSIDs, WLANs and swarms no longer leak into
+  site documents, optional `--source-id` qualifies every ID; WLANs are
+  identified by native ID.
+- **Graph:** inventory first, then relationships: managed devices keep
+  their records, neighbor links are port to port with parallel links
+  kept distinct, stack groups are emitted, tunnels resolve to the
+  managed gateway, uplinks are local interfaces.
+- **Outcomes:** each document records its outcome and limitations, a
+  failed site fails the run, `--require-complete` also fails on partial
+  sites.
+- **Breaking:** identifiers of WLANs, broadcast, neighbor, client, VSX
+  and tunnel connections and of BSSIDs change, several properties are
+  renamed, statuses without evidence become `unknown`, and the output
+  is flat (no per-site subdirectory). See the producer migration notes.
+- `testdata/`: synthetic HPE Aruba Networking Central `lab_campus` and
+  `partial_permissions` source and golden fixtures.
+
+See the [HPE Aruba Networking Central changelog](osiris/network/hpe/arubacentral/CHANGELOG.md#020---2026-12-02).
+
+### Added
+- `pkg/sdk`: `Provider.Model` (`provider.model`, OSIRIS JSON spec
+  section 4.3.4) for the hardware model of physical devices.
+- `pkg/sdk`: `RedactElements` replaces detected secrets in the
+  producer-defined members of resources, connections and groups and
+  `VerifyNoSecrets` reject an assembled document that still carries one.
+- `pkg/sdk`: `PublishFile` writes an artifact privately, atomically and
+  without overwriting, confined to an output root.
+
+### Changed
+- `testdata-policy-allowlist.json`: the two exceptions for the removed
+  HPE Aruba Networking Central 0.1.0 test file are dropped.
 
 ## [0.14.0] - 2026-11-27
 
@@ -1008,7 +1069,8 @@ Initial SDK release. No producers shipped under this tag.
 - Removed empty `common/` stubs (replaced by `pkg/sdk/`).
 - Updated `.gitignore` for Go.
 
-[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/osirisjson/osiris-producers/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/osirisjson/osiris-producers/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/osirisjson/osiris-producers/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/osirisjson/osiris-producers/compare/v0.11.0...v0.12.0
