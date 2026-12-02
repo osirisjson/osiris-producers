@@ -1,13 +1,23 @@
 # Changelog - Amazon AWS OSIRIS JSON producer
 
-All notable behavioral changes to the **`osirisjson-producer-aws`** producer are documented in this file.
+All notable behavioral changes to the **`osirisjson-producer-aws`**
+producer are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Producer versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows:
+- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
-This file tracks the **producer's behavior version** (`metadata.generator.version` in emitted documents).
-It is independent of the repository's git tag - a single git tag may bump several producers.
-See the root [`CHANGELOG.md`](../../../../CHANGELOG.md) for the release-level index of which producers shipped under each tag.
+Specification versioning follows:
+- [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+
+To maintain a consistent line width across `CHANGELOG.md` and all
+documents (excluding links, code examples, and tables), we adhere to:
+- [RFC 7994](https://datatracker.ietf.org/doc/html/rfc7994#section-4.3)
+
+This file tracks the **producer's behavior version**
+(`metadata.generator.version` in emitted documents). It is independent
+of the repository's git tag a single git tag may bump several
+producers. See the root [`CHANGELOG.md`](../../../../CHANGELOG.md) for
+the release-level index of which producers shipped under each tag.
 
 ---
 
