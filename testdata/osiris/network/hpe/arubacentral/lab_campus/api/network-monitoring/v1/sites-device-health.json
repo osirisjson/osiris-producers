@@ -1,0 +1,55 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "deviceTypes": [
+        {
+          "health": {
+            "groups": [
+              {
+                "name": "Good",
+                "value": 2
+              }
+            ]
+          },
+          "name": "Access Points"
+        },
+        {
+          "health": {
+            "groups": [
+              {
+                "name": "Good",
+                "value": 3
+              },
+              {
+                "name": "Fair",
+                "value": 1
+              },
+              {
+                "name": "Poor",
+                "value": 1
+              }
+            ]
+          },
+          "name": "Switches"
+        },
+        {
+          "health": {
+            "groups": [
+              {
+                "name": "Good",
+                "value": 1
+              }
+            ]
+          },
+          "name": "Gateways"
+        }
+      ],
+      "id": "1001",
+      "siteName": "MXP",
+      "type": "network-monitoring/sites-device-health"
+    }
+  ],
+  "offset": 0,
+  "total": 1
+}

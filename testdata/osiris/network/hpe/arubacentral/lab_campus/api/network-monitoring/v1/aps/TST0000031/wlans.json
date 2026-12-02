@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "band": "5 GHz",
+      "status": "Up",
+      "vlan": "10",
+      "wlanName": "LAB-WLAN"
+    },
+    {
+      "band": "2.4 GHz",
+      "status": "Up",
+      "wlanName": "TEST-GUEST"
+    }
+  ],
+  "next": null
+}

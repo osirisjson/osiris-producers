@@ -1,0 +1,12 @@
+{
+  "islPort": "lag256",
+  "keepaliveStatus": "Established",
+  "peerIslPort": "lag256",
+  "peerRole": "secondary",
+  "role": "primary",
+  "vsxHealth": {
+    "health": "Good"
+  },
+  "vsxPeerName": "LAB-0005",
+  "vsxPeerSerial": "TST0000005"
+}

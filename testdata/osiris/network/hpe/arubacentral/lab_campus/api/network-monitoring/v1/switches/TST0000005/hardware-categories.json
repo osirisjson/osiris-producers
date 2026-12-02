@@ -1,0 +1,12 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "cpu": {
+        "health": "Good"
+      },
+      "serialNumber": "TST0000005"
+    }
+  ],
+  "total": 1
+}

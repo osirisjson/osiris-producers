@@ -1,0 +1,2346 @@
+{
+  "$schema": "https://osirisjson.org/schema/v1.0/osiris.schema.json",
+  "version": "1.0.0",
+  "metadata": {
+    "timestamp": "2026-01-15T10:00:00Z",
+    "generator": {
+      "name": "osirisjson-producer-hpe-arubacentral",
+      "version": "0.2.0",
+      "url": "https://docs.osirisjson.org/osiris-producers/network/hpe"
+    },
+    "scope": {
+      "description": "HPE Aruba Networking Central site \"MXP\" (site ID 1001). Collection partial; omitted records: 1 BSSID (invalid BSSID or unknown radio), 1 client (missing or invalid MAC address), 1 device (missing serial number), 1 gateway VLAN (invalid VLAN ID), 1 neighbor observation (device reported as its own neighbor), 1 radio (missing radio number), 1 switch VLAN (invalid VLAN ID), 1 switch interface (missing name or owner outside the site). Connected clients only; configuration intent is not collected.",
+      "purpose": "audit",
+      "providers": [
+        "hpe.arubacentral"
+      ],
+      "sites": [
+        "MXP"
+      ],
+      "clusters": [
+        "eucentral3"
+      ]
+    },
+    "osiris.hpe.arubacentral": {
+      "collection": {
+        "endpoints": [
+          {
+            "endpoint": "/network-config/v1/device-groups",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-config/v1/sites",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps/{serial}/ports",
+            "calls": 2,
+            "ok": 2,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps/{serial}/tunnels",
+            "calls": 2,
+            "ok": 2,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps/{serial}/wlans",
+            "calls": 2,
+            "ok": 2,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/bssids",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/clients",
+            "calls": 1,
+            "ok": 1,
+            "items": 4
+          },
+          {
+            "endpoint": "/network-monitoring/v1/config-health/{serial}/summary",
+            "calls": 6,
+            "ok": 0,
+            "absent": 8,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways/{serial}/ports",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways/{serial}/uplinks",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways/{serial}/vlans",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/isolated-devices/{site}",
+            "calls": 1,
+            "ok": 0,
+            "absent": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/neighbours/{serial}",
+            "calls": 8,
+            "ok": 8,
+            "items": 9
+          },
+          {
+            "endpoint": "/network-monitoring/v1/radios",
+            "calls": 1,
+            "ok": 1,
+            "items": 4
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-device-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/stack/{stack}/members",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/swarms",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches",
+            "calls": 1,
+            "ok": 1,
+            "items": 7
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/hardware-categories",
+            "calls": 3,
+            "ok": 3,
+            "items": 4
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/interfaces",
+            "calls": 3,
+            "ok": 3,
+            "items": 12
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/lag",
+            "calls": 3,
+            "ok": 3,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/vlans",
+            "calls": 3,
+            "ok": 3,
+            "items": 4
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/vsx",
+            "calls": 2,
+            "ok": 2,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/unmanaged-device/{mac}",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/wlans",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          }
+        ],
+        "omitted": [
+          {
+            "family": "BSSID",
+            "reason": "invalid BSSID or unknown radio",
+            "count": 1
+          },
+          {
+            "family": "client",
+            "reason": "missing or invalid MAC address",
+            "count": 1
+          },
+          {
+            "family": "device",
+            "reason": "missing serial number",
+            "count": 1
+          },
+          {
+            "family": "gateway VLAN",
+            "reason": "invalid VLAN ID",
+            "count": 1
+          },
+          {
+            "family": "neighbor observation",
+            "reason": "device reported as its own neighbor",
+            "count": 1
+          },
+          {
+            "family": "radio",
+            "reason": "missing radio number",
+            "count": 1
+          },
+          {
+            "family": "switch VLAN",
+            "reason": "invalid VLAN ID",
+            "count": 1
+          },
+          {
+            "family": "switch interface",
+            "reason": "missing name or owner outside the site",
+            "count": 1
+          }
+        ],
+        "outcome": "partial",
+        "site_id": "1001"
+      }
+    }
+  },
+  "topology": {
+    "resources": [
+      {
+        "id": "hpe.arubacentral::TST0000001",
+        "type": "network.switch",
+        "name": "LAB-SW01",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000001",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "degraded",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "Stack",
+          "hardware": {
+            "cpu_health": "Good",
+            "fans_health": "Poor",
+            "fans_total_count": 2,
+            "fans_up_count": 1,
+            "memory_health": "Good"
+          },
+          "ipv4": "192.0.2.1",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:01",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000001",
+          "site_id": "1001",
+          "stack_id": "TSTSTACK01",
+          "switch_role": "Conductor",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "hardware_raw": [
+              {
+                "cpu": {
+                  "health": "Good"
+                },
+                "fans": {
+                  "health": "Poor",
+                  "totalCount": 2,
+                  "upCount": 1
+                },
+                "memory": {
+                  "health": "Good"
+                },
+                "serialNumber": "TST0000001"
+              },
+              {
+                "cpu": {
+                  "health": "Poor"
+                },
+                "serialNumber": "TST0000003"
+              }
+            ],
+            "interfaces_raw": [
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000001-1-1-1",
+                "mtu": 1500,
+                "name": "1/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000001",
+                "speed": 1000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000001-1-1-2",
+                "mtu": 1500,
+                "name": "1/1/2",
+                "nativeVlan": 1,
+                "operStatus": "Down",
+                "serialNumber": "TST0000001",
+                "speed": 0,
+                "status": "Down"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000002-2-1-1",
+                "mtu": 1500,
+                "name": "2/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000002",
+                "speed": 1000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "description": "member port with a reused label",
+                "duplex": "Full",
+                "id": "if-TST0000002-1-1-1",
+                "mtu": 1500,
+                "name": "1/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000002",
+                "speed": 1000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000003-3-1-1",
+                "mtu": 1500,
+                "name": "3/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Down",
+                "serialNumber": "TST0000003",
+                "speed": 1000,
+                "status": "Down"
+              },
+              {
+                "serialNumber": "TST0000001",
+                "status": "Up"
+              }
+            ],
+            "lag_raw": [
+              {
+                "count": 2,
+                "id": "lag1",
+                "name": "lag1",
+                "ports": [
+                  "2/1/1",
+                  "3/1/1"
+                ]
+              }
+            ],
+            "neighbors_raw": {
+              "id": "TSTSTACK01",
+              "neighbours": [
+                {
+                  "health": "Good",
+                  "localPort": "1/1/1",
+                  "memberSerial": "TST0000001",
+                  "name": "neighbor label",
+                  "serial": "TST0000011",
+                  "toPort": "eth0",
+                  "type": "Access Point"
+                },
+                {
+                  "localPort": "2/1/1",
+                  "memberSerial": "TST0000002",
+                  "name": "FAKE-PHONE",
+                  "serial": "tpd_00005e005399",
+                  "siteId": "1001",
+                  "toPort": "",
+                  "type": "Unmanaged"
+                },
+                {
+                  "localPort": "1/1/2",
+                  "name": "self",
+                  "serial": "TST0000001",
+                  "toPort": "1/1/2",
+                  "type": "Switch"
+                },
+                {
+                  "localPort": "1/1/1",
+                  "serial": "TSTSTACK01",
+                  "toPort": "",
+                  "type": "Stack"
+                }
+              ],
+              "type": "SWITCH"
+            },
+            "raw": {
+              "deployment": "Stack",
+              "deviceName": "LAB-SW01",
+              "firmwareVersion": "10.13.1000",
+              "id": "sw-TST0000001",
+              "ipv4": "192.0.2.1",
+              "jNumber": "TST-J0001",
+              "lastSeenAt": 1767225600000,
+              "macAddress": "00:00:5E:00:53:01",
+              "model": "TEST-6300M",
+              "serialNumber": "TST0000001",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "stackId": "TSTSTACK01",
+              "status": "ONLINE",
+              "switchRole": "Conductor",
+              "switchTrends": [
+                {
+                  "cpuUtilization": 12.5,
+                  "memoryUtilization": 0,
+                  "systemTemperature": 41.5
+                }
+              ],
+              "switchType": "AOS-CX",
+              "type": "SWITCH",
+              "uptimeInMillis": 86400000
+            },
+            "vlans_raw": [
+              {
+                "id": "10",
+                "name": "LAB-USERS",
+                "status": "Up",
+                "taggedPorts": [
+                  "2/1/1"
+                ],
+                "untaggedPorts": [
+                  "1/1/2",
+                  "9/9/9"
+                ]
+              },
+              {
+                "id": "abc",
+                "name": "invalid"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000001/interface/1/1/1",
+        "type": "network.interface",
+        "name": "1/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000001-1-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000001",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000001/interface/1/1/2",
+        "type": "network.interface",
+        "name": "1/1/2",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000001-1-1-2",
+          "source": "aruba-new-central-api"
+        },
+        "status": "inactive",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000001",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Down",
+          "speed_mbps": 0
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000002",
+        "type": "network.switch",
+        "name": "LAB-SW01-2",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000002",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "Stack",
+          "ipv4": "192.0.2.2",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:02",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000002",
+          "site_id": "1001",
+          "stack_id": "TSTSTACK01",
+          "switch_role": "Member",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "neighbors_raw": [],
+            "raw": {
+              "deployment": "Stack",
+              "deviceName": "LAB-SW01-2",
+              "firmwareVersion": "10.13.1000",
+              "id": "sw-TST0000002",
+              "ipv4": "192.0.2.2",
+              "jNumber": "TST-J0001",
+              "lastSeenAt": 1767225600000,
+              "macAddress": "00:00:5E:00:53:02",
+              "model": "TEST-6300M",
+              "serialNumber": "TST0000002",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "stackId": "TSTSTACK01",
+              "status": "ONLINE",
+              "switchRole": "Member",
+              "switchTrends": [
+                {
+                  "cpuUtilization": 12.5,
+                  "memoryUtilization": 0,
+                  "systemTemperature": 41.5
+                }
+              ],
+              "switchType": "AOS-CX",
+              "type": "SWITCH",
+              "uptimeInMillis": 86400000
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000002/interface/1/1/1",
+        "type": "network.interface",
+        "name": "1/1/1",
+        "description": "member port with a reused label",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000002-1-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000002",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000002/interface/2/1/1",
+        "type": "network.interface",
+        "name": "2/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000002-2-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000002",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000003",
+        "type": "network.switch",
+        "name": "LAB-SW01-3",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000003",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "inactive",
+        "state": "OFFLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "Stack",
+          "hardware": {
+            "cpu_health": "Poor"
+          },
+          "ipv4": "192.0.2.3",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:03",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000003",
+          "site_id": "1001",
+          "stack_id": "TSTSTACK01",
+          "switch_role": "Standby",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "neighbors_raw": [],
+            "raw": {
+              "deployment": "Stack",
+              "deviceName": "LAB-SW01-3",
+              "firmwareVersion": "10.13.1000",
+              "id": "sw-TST0000003",
+              "ipv4": "192.0.2.3",
+              "jNumber": "TST-J0001",
+              "lastSeenAt": 1767225600000,
+              "macAddress": "00:00:5E:00:53:03",
+              "model": "TEST-6300M",
+              "serialNumber": "TST0000003",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "stackId": "TSTSTACK01",
+              "status": "OFFLINE",
+              "switchRole": "Standby",
+              "switchTrends": [
+                {
+                  "cpuUtilization": 12.5,
+                  "memoryUtilization": 0,
+                  "systemTemperature": 41.5
+                }
+              ],
+              "switchType": "AOS-CX",
+              "type": "SWITCH",
+              "uptimeInMillis": 86400000
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000003/interface/3/1/1",
+        "type": "network.interface",
+        "name": "3/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000003-3-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "inactive",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000003",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Down",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000004",
+        "type": "network.switch",
+        "name": "LAB-SW04",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000004",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "VSX",
+          "hardware": {
+            "cpu_health": "Good"
+          },
+          "ipv4": "192.0.2.4",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:04",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000004",
+          "site_id": "1001",
+          "switch_role": "Standalone",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "hardware_raw": [
+              {
+                "cpu": {
+                  "health": "Good"
+                },
+                "serialNumber": "TST0000004"
+              }
+            ],
+            "interfaces_raw": [
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000004-1-1-49",
+                "mtu": 1500,
+                "name": "1/1/49",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000004",
+                "speed": 10000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000004-1-1-50",
+                "mtu": 1500,
+                "name": "1/1/50",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000004",
+                "speed": 10000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000004-1-1-1",
+                "mtu": 1500,
+                "name": "1/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000004",
+                "speed": 1000,
+                "status": "Up"
+              }
+            ],
+            "lag_raw": [],
+            "neighbors_raw": {
+              "id": "TST0000004",
+              "neighbours": [
+                {
+                  "health": "Good",
+                  "localPort": "1/1/49",
+                  "name": "peer",
+                  "serial": "TST0000005",
+                  "toPort": "1/1/49",
+                  "type": "Switch"
+                },
+                {
+                  "health": "Good",
+                  "localPort": "1/1/50",
+                  "name": "peer",
+                  "serial": "TST0000005",
+                  "toPort": "1/1/50",
+                  "type": "Switch"
+                }
+              ],
+              "type": "SWITCH"
+            },
+            "raw": {
+              "deployment": "VSX",
+              "deviceName": "LAB-SW04",
+              "firmwareVersion": "10.13.1000",
+              "id": "sw-TST0000004",
+              "ipv4": "192.0.2.4",
+              "jNumber": "TST-J0001",
+              "lastSeenAt": 1767225600000,
+              "macAddress": "00:00:5E:00:53:04",
+              "model": "TEST-6300M",
+              "serialNumber": "TST0000004",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "status": "ONLINE",
+              "switchRole": "Standalone",
+              "switchTrends": [
+                {
+                  "cpuUtilization": 12.5,
+                  "memoryUtilization": 0,
+                  "systemTemperature": 41.5
+                }
+              ],
+              "switchType": "AOS-CX",
+              "type": "SWITCH",
+              "uptimeInMillis": 86400000
+            },
+            "vlans_raw": [
+              {
+                "id": "10",
+                "interfaces": [
+                  "1/1/49-1/1/50",
+                  "1/1/1",
+                  "lag256",
+                  "lag1-lag2",
+                  "Unassigned"
+                ],
+                "name": "LAB-USERS",
+                "taggedPorts": [
+                  "1/1/49",
+                  "1/1/50"
+                ],
+                "untaggedPorts": [
+                  "1/1/1"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000004/interface/1/1/1",
+        "type": "network.interface",
+        "name": "1/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000004-1-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000004",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000004/interface/1/1/49",
+        "type": "network.interface",
+        "name": "1/1/49",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000004-1-1-49",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000004",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 10000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000004/interface/1/1/50",
+        "type": "network.interface",
+        "name": "1/1/50",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000004-1-1-50",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000004",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 10000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000005",
+        "type": "network.switch",
+        "name": "LAB-SW05",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000005",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "VSX",
+          "hardware": {
+            "cpu_health": "Good"
+          },
+          "ipv4": "192.0.2.5",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:05",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000005",
+          "site_id": "1001",
+          "switch_role": "Standalone",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "hardware_raw": [
+              {
+                "cpu": {
+                  "health": "Good"
+                },
+                "serialNumber": "TST0000005"
+              }
+            ],
+            "interfaces_raw": [
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000005-1-1-49",
+                "mtu": 1500,
+                "name": "1/1/49",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000005",
+                "speed": 10000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000005-1-1-50",
+                "mtu": 1500,
+                "name": "1/1/50",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000005",
+                "speed": 10000,
+                "status": "Up"
+              },
+              {
+                "adminStatus": "Up",
+                "duplex": "Full",
+                "id": "if-TST0000005-1-1-1",
+                "mtu": 1500,
+                "name": "1/1/1",
+                "nativeVlan": 1,
+                "operStatus": "Up",
+                "serialNumber": "TST0000005",
+                "speed": 1000,
+                "status": "Up"
+              }
+            ],
+            "lag_raw": [],
+            "neighbors_raw": {
+              "id": "TST0000005",
+              "neighbours": [
+                {
+                  "health": "Good",
+                  "localPort": "1/1/49",
+                  "name": "peer",
+                  "serial": "TST0000004",
+                  "toPort": "1/1/49",
+                  "type": "Switch"
+                },
+                {
+                  "health": "Good",
+                  "localPort": "1/1/50",
+                  "name": "peer",
+                  "serial": "TST0000004",
+                  "toPort": "1/1/50",
+                  "type": "Switch"
+                }
+              ],
+              "type": "SWITCH"
+            },
+            "raw": {
+              "deployment": "VSX",
+              "deviceName": "LAB-SW05",
+              "firmwareVersion": "10.13.1000",
+              "id": "sw-TST0000005",
+              "ipv4": "192.0.2.5",
+              "jNumber": "TST-J0001",
+              "lastSeenAt": 1767225600000,
+              "macAddress": "00:00:5E:00:53:05",
+              "model": "TEST-6300M",
+              "serialNumber": "TST0000005",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "status": "ONLINE",
+              "switchRole": "Standalone",
+              "switchTrends": [
+                {
+                  "cpuUtilization": 12.5,
+                  "memoryUtilization": 0,
+                  "systemTemperature": 41.5
+                }
+              ],
+              "switchType": "AOS-CX",
+              "type": "SWITCH",
+              "uptimeInMillis": 86400000
+            },
+            "vlans_raw": [
+              {
+                "id": "10",
+                "interfaces": [
+                  "1/1/49-1/1/50",
+                  "1/1/1",
+                  "lag256",
+                  "lag1-lag2",
+                  "Unassigned"
+                ],
+                "name": "LAB-USERS",
+                "taggedPorts": [
+                  "1/1/49",
+                  "1/1/50"
+                ],
+                "untaggedPorts": [
+                  "1/1/1"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000005/interface/1/1/1",
+        "type": "network.interface",
+        "name": "1/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000005-1-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000005",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000005/interface/1/1/49",
+        "type": "network.interface",
+        "name": "1/1/49",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000005-1-1-49",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000005",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 10000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000005/interface/1/1/50",
+        "type": "network.interface",
+        "name": "1/1/50",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000005-1-1-50",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000005",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 10000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000011",
+        "type": "osiris.hpe.arubacentral.accesspoint",
+        "name": "LAB-AP11",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000011",
+          "type": "ACCESS_POINT",
+          "model": "TEST-AP-635",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.7.1.0"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "client_count": 0,
+          "cluster_id": "CL1",
+          "cluster_name": "LAB-SWARM-CL1",
+          "cpu_utilization_pct": 3,
+          "deployment": "Cluster",
+          "device_group_id": "LAB-GROUP-AP",
+          "ipv4": "192.0.2.111",
+          "mac_address": "00:00:5e:00:53:31",
+          "part_number": "TST-R7J28A",
+          "serial_number": "TST0000011",
+          "site_id": "1001",
+          "wlan_count": 1
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "neighbors_raw": [
+              {
+                "health": "Good",
+                "localPort": "eth0",
+                "serial": "TST0000001",
+                "toPort": "1/1/1",
+                "type": "Switch"
+              }
+            ],
+            "ports_raw": [
+              {
+                "id": "p-TST0000011",
+                "macAddress": "00:00:5E:00:53:31",
+                "name": "eth0",
+                "speed": "1 Gbps",
+                "status": "Up"
+              }
+            ],
+            "raw": {
+              "clientCount": 0,
+              "clusterId": "CL1",
+              "clusterName": "LAB-SWARM-CL1",
+              "cpuUtilization": 3.0,
+              "deployment": "Cluster",
+              "deviceGroupId": "LAB-GROUP-AP",
+              "deviceName": "LAB-AP11",
+              "firmwareVersion": "10.7.1.0",
+              "id": "ap-TST0000011",
+              "ipv4": "192.0.2.111",
+              "macAddress": "00:00:5E:00:53:31",
+              "model": "TEST-AP-635",
+              "partNumber": "TST-R7J28A",
+              "serialNumber": "TST0000011",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "status": "ONLINE",
+              "type": "ACCESS_POINT",
+              "wlanCount": 1
+            },
+            "tunnels_raw": [
+              {
+                "active": true,
+                "destinationIpAddress": "192.0.2.21",
+                "destinationMacAddress": "00:00:5E:00:53:21",
+                "destinationName": "LAB-GW21",
+                "encapsulationType": "GRE",
+                "status": "Up",
+                "tunnelId": "t-1",
+                "tunnelName": "LAB-TUNNEL-1"
+              },
+              {
+                "destinationIpAddress": "198.51.100.7",
+                "status": "Down",
+                "tunnelId": "t-2",
+                "tunnelName": ""
+              },
+              {
+                "destinationIpAddress": "198.51.100.7",
+                "status": "Down",
+                "tunnelId": "t-3"
+              }
+            ],
+            "wlans_raw": [
+              {
+                "band": "5 GHz",
+                "status": "Up",
+                "vlan": "10",
+                "wlanName": "LAB-WLAN"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000011/port/eth0",
+        "type": "network.interface",
+        "name": "eth0",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "p-TST0000011",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "device_serial": "TST0000011",
+          "mac_address": "00:00:5e:00:53:31",
+          "speed": "1 Gbps"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000011/radio/0",
+        "type": "osiris.hpe.arubacentral.radio",
+        "name": "LAB-AP11 radio 0",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "r-11-0",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "state": "Up",
+        "properties": {
+          "band": "2.4 GHz",
+          "client_count": 0,
+          "device_serial": "TST0000011",
+          "mac_address": "00:00:5e:00:53:40",
+          "radio_number": 0
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "raw": {
+              "band": "2.4 GHz",
+              "clientCount": 0,
+              "deviceName": "LAB-AP11",
+              "id": "r-11-0",
+              "macAddress": "00:00:5E:00:53:40",
+              "radioNumber": 0,
+              "serialNumber": "TST0000011",
+              "status": "Up"
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000011/radio/1",
+        "type": "osiris.hpe.arubacentral.radio",
+        "name": "LAB-AP11 radio 1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "r-11-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "state": "Up",
+        "properties": {
+          "band": "5 GHz",
+          "client_count": 2,
+          "device_serial": "TST0000011",
+          "mac_address": "00:00:5e:00:53:41",
+          "radio_number": 1
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "raw": {
+              "band": "5 GHz",
+              "clientCount": 2,
+              "deviceName": "LAB-AP11",
+              "id": "r-11-1",
+              "macAddress": "00:00:5E:00:53:41",
+              "radioNumber": 1,
+              "serialNumber": "TST0000011",
+              "status": "Up"
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000012",
+        "type": "osiris.hpe.arubacentral.accesspoint",
+        "name": "LAB-AP12",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000012",
+          "type": "ACCESS_POINT",
+          "model": "TEST-AP-635",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.7.1.0"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "client_count": 0,
+          "cluster_id": "CL1",
+          "cluster_name": "LAB-SWARM-CL1",
+          "cpu_utilization_pct": 3,
+          "deployment": "Cluster",
+          "device_group_id": "LAB-GROUP-AP",
+          "ipv4": "192.0.2.112",
+          "mac_address": "00:00:5e:00:53:32",
+          "part_number": "TST-R7J28A",
+          "serial_number": "TST0000012",
+          "site_id": "1001",
+          "wlan_count": 1
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "neighbors_raw": [],
+            "ports_raw": [
+              {
+                "id": "p-TST0000012",
+                "macAddress": "00:00:5E:00:53:32",
+                "name": "eth0",
+                "speed": "1 Gbps",
+                "status": "Up"
+              }
+            ],
+            "raw": {
+              "clientCount": 0,
+              "clusterId": "CL1",
+              "clusterName": "LAB-SWARM-CL1",
+              "cpuUtilization": 3.0,
+              "deployment": "Cluster",
+              "deviceGroupId": "LAB-GROUP-AP",
+              "deviceName": "LAB-AP12",
+              "firmwareVersion": "10.7.1.0",
+              "id": "ap-TST0000012",
+              "ipv4": "192.0.2.112",
+              "macAddress": "00:00:5E:00:53:32",
+              "model": "TEST-AP-635",
+              "partNumber": "TST-R7J28A",
+              "serialNumber": "TST0000012",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "status": "ONLINE",
+              "type": "ACCESS_POINT",
+              "wlanCount": 1
+            },
+            "tunnels_raw": null,
+            "wlans_raw": [
+              {
+                "band": "5 GHz",
+                "status": "Up",
+                "vlan": "10",
+                "wlanName": "LAB-WLAN"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000012/port/eth0",
+        "type": "network.interface",
+        "name": "eth0",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "p-TST0000012",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "device_serial": "TST0000012",
+          "mac_address": "00:00:5e:00:53:32",
+          "speed": "1 Gbps"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000021",
+        "type": "network.gateway",
+        "name": "LAB-GW21",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000021",
+          "type": "GATEWAY",
+          "model": "TEST-9004",
+          "site": "MXP",
+          "source": "aruba-new-central-api",
+          "version": "10.6.0.0"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 0,
+          "ip_address": "192.0.2.21",
+          "mac_address": "00:00:5e:00:53:21",
+          "memory_utilization_pct": 20,
+          "serial_number": "TST0000021",
+          "site_id": "1001"
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "neighbors_raw": [],
+            "ports_raw": [
+              {
+                "adminState": "Up",
+                "health": "Good",
+                "id": "gp-1",
+                "name": "GE0/0/0",
+                "operState": "Up",
+                "portNumber": "0/0/0",
+                "speed": "1 Gbps"
+              },
+              {
+                "adminState": "Up",
+                "health": "Poor",
+                "id": "gp-2",
+                "name": "GE0/0/1",
+                "operState": "Up",
+                "portNumber": "0/0/1"
+              }
+            ],
+            "raw": {
+              "cpuUtilization": 0,
+              "deviceName": "LAB-GW21",
+              "firmwareVersion": "10.6.0.0",
+              "id": "gw-21",
+              "ipAddress": "192.0.2.21",
+              "macAddress": "00:00:5E:00:53:21",
+              "memoryUtilization": 20.0,
+              "model": "TEST-9004",
+              "serialNumber": "TST0000021",
+              "siteId": "1001",
+              "siteName": "MXP",
+              "status": "ONLINE",
+              "type": "GATEWAY"
+            },
+            "uplinks_raw": [
+              {
+                "id": "u-1",
+                "name": "GE0/0/1",
+                "status": "Up"
+              },
+              {
+                "id": "u-2",
+                "name": "LAB-CELL0",
+                "status": "Down"
+              }
+            ],
+            "vlans_raw": [
+              {
+                "interfaces": "GE0/0/0, GE0/0/9",
+                "ipv4": "192.0.2.1",
+                "ipv4MaskAddr": "255.255.255.0",
+                "name": "LAB-USERS",
+                "status": "Up",
+                "vlanId": 10
+              },
+              {
+                "name": "invalid",
+                "vlanId": 0
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000021/port/GE0/0/0",
+        "type": "network.interface",
+        "name": "GE0/0/0",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "gp-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_state": "Up",
+          "device_serial": "TST0000021",
+          "health": "Good",
+          "oper_state": "Up",
+          "port_number": "0/0/0",
+          "speed": "1 Gbps"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000021/port/GE0/0/1",
+        "type": "network.interface",
+        "name": "GE0/0/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "gp-2",
+          "source": "aruba-new-central-api"
+        },
+        "status": "degraded",
+        "properties": {
+          "admin_state": "Up",
+          "device_serial": "TST0000021",
+          "health": "Poor",
+          "oper_state": "Up",
+          "port_number": "0/0/1",
+          "role": "uplink",
+          "uplink_status": "Up"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000021/uplink/LAB-CELL0",
+        "type": "network.interface",
+        "name": "LAB-CELL0",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "u-2",
+          "source": "aruba-new-central-api"
+        },
+        "status": "inactive",
+        "properties": {
+          "device_serial": "TST0000021",
+          "role": "uplink"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::bssid/00:00:5e:00:53:a1",
+        "type": "osiris.hpe.arubacentral.bssid",
+        "name": "00:00:5e:00:53:a1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "00:00:5e:00:53:a1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown",
+        "properties": {
+          "bssid": "00:00:5e:00:53:a1",
+          "client_count": 2,
+          "device_serial": "TST0000011",
+          "mac_address": "00:00:5e:00:53:a0",
+          "radio_number": 1,
+          "wlan_name": "LAB-WLAN"
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "raw": {
+              "bssid": "00:00:5E:00:53:A1",
+              "clientCount": 2,
+              "macAddress": "00:00:5E:00:53:A0",
+              "radioNumber": 1,
+              "serialNumber": "TST0000011",
+              "wlanName": "LAB-WLAN"
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::client/00:00:5e:00:53:c1",
+        "type": "osiris.hpe.arubacentral.client",
+        "name": "TEST-LAPTOP",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "c-1",
+          "site": "MXP",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "state": "Connected",
+        "properties": {
+          "client_category": "Computer",
+          "client_connection_type": "Wireless",
+          "client_name": "TEST-LAPTOP",
+          "client_operating_system": "TestOS",
+          "connected_device_serial": "TST0000011",
+          "host_name": "test-laptop.example.com",
+          "ipv4": "192.0.2.201",
+          "mac_address": "00:00:5e:00:53:c1",
+          "site_id": "1001",
+          "user_name": "user@example.org",
+          "wlan_name": "LAB-WLAN"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::client/00:00:5e:00:53:c2",
+        "type": "osiris.hpe.arubacentral.client",
+        "name": "00:00:5e:00:53:c2",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "c-2",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "state": "Connected",
+        "properties": {
+          "client_connection_type": "Wired",
+          "connected_device_serial": "TST0000001",
+          "connected_port": "1/1/2",
+          "ipv4": "192.0.2.202",
+          "mac_address": "00:00:5e:00:53:c2",
+          "site_id": "1001"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::site/1001",
+        "type": "physical.building",
+        "name": "MXP",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "1001",
+          "site": "MXP",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown",
+        "properties": {
+          "address": "Via Example 1",
+          "alert_count": 3,
+          "city": "MXP",
+          "client_health_counts": {
+            "Good": 2
+          },
+          "connected_client_count": 2,
+          "country": "IT",
+          "device_count": 9,
+          "device_health_counts": {
+            "Good": 7,
+            "Poor": 2
+          },
+          "device_type_health_counts": {
+            "Access Points": {
+              "Good": 2
+            },
+            "Gateways": {
+              "Good": 1
+            },
+            "Switches": {
+              "Fair": 1,
+              "Good": 3,
+              "Poor": 1
+            }
+          },
+          "health_counts": {
+            "Fair": 2,
+            "Good": 6,
+            "Poor": 1
+          },
+          "latitude": 45.5433411,
+          "longitude": 10.2241237,
+          "monitored_device_count": 9,
+          "timezone_id": "Europe/Rome",
+          "timezone_name": "Central European Time"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::tpd_00005e005399",
+        "type": "osiris.hpe.arubacentral.device",
+        "name": "FAKE-PHONE",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "tpd_00005e005399",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown",
+        "properties": {
+          "mac_address": "00:00:5e:00:53:99",
+          "neighbor_type": "Unmanaged",
+          "observed_via": "neighbor",
+          "serial_number": "tpd_00005e005399"
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "unmanaged_device_raw": {
+              "deviceType": "phone",
+              "macAddress": "00:00:5E:00:53:99",
+              "name": "FAKE-PHONE"
+            }
+          }
+        }
+      },
+      {
+        "id": "hpe.arubacentral::tunnel-endpoint/198.51.100.7",
+        "type": "osiris.hpe.arubacentral.tunnelendpoint",
+        "name": "198.51.100.7",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown",
+        "properties": {
+          "ipv4": "198.51.100.7",
+          "observed_via": "ap_tunnel"
+        }
+      },
+      {
+        "id": "hpe.arubacentral::wlan/w-1",
+        "type": "osiris.hpe.arubacentral.wlan",
+        "name": "LAB-WLAN",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "w-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "state": "Up",
+        "properties": {
+          "band": "all",
+          "security": "wpa3-enterprise",
+          "vlan": "10",
+          "wlan_name": "LAB-WLAN"
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "raw": {
+              "band": "all",
+              "id": "w-1",
+              "security": "wpa3-enterprise",
+              "status": "Up",
+              "vlan": "10",
+              "wlanName": "LAB-WLAN"
+            }
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "conn-contains-1-to-00-00-5e-00-53-a1-d3f79878674b16f0",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000011/radio/1",
+        "target": "hpe.arubacentral::bssid/00:00:5e:00:53:a1",
+        "direction": "forward",
+        "name": "00:00:5e:00:53:a1"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000001-620afeecadeaaed4",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000001",
+        "direction": "forward",
+        "name": "LAB-SW01"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000002-5395dc22bf9056bf",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000002",
+        "direction": "forward",
+        "name": "LAB-SW01-2"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000003-f91a886d3d5c637d",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000003",
+        "direction": "forward",
+        "name": "LAB-SW01-3"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000004-4bf124c7e1d91667",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000004",
+        "direction": "forward",
+        "name": "LAB-SW04"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000005-0885f5f717cfc945",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000005",
+        "direction": "forward",
+        "name": "LAB-SW05"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000011-4168e54d28d00553",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000011",
+        "direction": "forward",
+        "name": "LAB-AP11"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000012-d7870a091c057749",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000012",
+        "direction": "forward",
+        "name": "LAB-AP12"
+      },
+      {
+        "id": "conn-contains-1001-to-tst0000021-d60ec8a08b8576ee",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000021",
+        "direction": "forward",
+        "name": "LAB-GW21"
+      },
+      {
+        "id": "conn-contains-tst0000001-to-1-e852d601b0988a0e",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000001",
+        "target": "hpe.arubacentral::TST0000001/interface/1/1/1",
+        "direction": "forward",
+        "name": "TST0000001 -> 1/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000001-to-2-5df599037156b055",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000001",
+        "target": "hpe.arubacentral::TST0000001/interface/1/1/2",
+        "direction": "forward",
+        "name": "TST0000001 -> 1/1/2"
+      },
+      {
+        "id": "conn-contains-tst0000002-to-1-37fae28eb94e734e",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000002",
+        "target": "hpe.arubacentral::TST0000002/interface/2/1/1",
+        "direction": "forward",
+        "name": "TST0000002 -> 2/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000002-to-1-af2459b0a3e3b43b",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000002",
+        "target": "hpe.arubacentral::TST0000002/interface/1/1/1",
+        "direction": "forward",
+        "name": "TST0000002 -> 1/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000003-to-1-c328bad81910b1e9",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000003",
+        "target": "hpe.arubacentral::TST0000003/interface/3/1/1",
+        "direction": "forward",
+        "name": "TST0000003 -> 3/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000004-to-1-df5a2eb2b42fc6ca",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000004",
+        "target": "hpe.arubacentral::TST0000004/interface/1/1/1",
+        "direction": "forward",
+        "name": "TST0000004 -> 1/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000004-to-49-7222ff99c4504c8d",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000004",
+        "target": "hpe.arubacentral::TST0000004/interface/1/1/49",
+        "direction": "forward",
+        "name": "TST0000004 -> 1/1/49"
+      },
+      {
+        "id": "conn-contains-tst0000004-to-50-bfe2d4adf1c5f7fc",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000004",
+        "target": "hpe.arubacentral::TST0000004/interface/1/1/50",
+        "direction": "forward",
+        "name": "TST0000004 -> 1/1/50"
+      },
+      {
+        "id": "conn-contains-tst0000005-to-1-0710dae1c758e77a",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000005",
+        "target": "hpe.arubacentral::TST0000005/interface/1/1/1",
+        "direction": "forward",
+        "name": "TST0000005 -> 1/1/1"
+      },
+      {
+        "id": "conn-contains-tst0000005-to-49-1d9f57d6889d02fc",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000005",
+        "target": "hpe.arubacentral::TST0000005/interface/1/1/49",
+        "direction": "forward",
+        "name": "TST0000005 -> 1/1/49"
+      },
+      {
+        "id": "conn-contains-tst0000005-to-50-e2e622c21220db11",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000005",
+        "target": "hpe.arubacentral::TST0000005/interface/1/1/50",
+        "direction": "forward",
+        "name": "TST0000005 -> 1/1/50"
+      },
+      {
+        "id": "conn-contains-tst0000011-to-0-3794ef5f78fcb5d3",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::TST0000011/radio/0",
+        "direction": "forward",
+        "name": "LAB-AP11 radio 0"
+      },
+      {
+        "id": "conn-contains-tst0000011-to-1-aecff64372a0282a",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::TST0000011/radio/1",
+        "direction": "forward",
+        "name": "LAB-AP11 radio 1"
+      },
+      {
+        "id": "conn-contains-tst0000011-to-eth0-c1de419604e2c3df",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::TST0000011/port/eth0",
+        "direction": "forward",
+        "name": "TST0000011 -> eth0"
+      },
+      {
+        "id": "conn-contains-tst0000012-to-eth0-006b1b3d3faf6d28",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000012",
+        "target": "hpe.arubacentral::TST0000012/port/eth0",
+        "direction": "forward",
+        "name": "TST0000012 -> eth0"
+      },
+      {
+        "id": "conn-contains-tst0000021-to-0-9200a625b00a6f8b",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000021",
+        "target": "hpe.arubacentral::TST0000021/port/GE0/0/0",
+        "direction": "forward",
+        "name": "TST0000021 -> GE0/0/0"
+      },
+      {
+        "id": "conn-contains-tst0000021-to-1-9ca6124938bb4e50",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000021",
+        "target": "hpe.arubacentral::TST0000021/port/GE0/0/1",
+        "direction": "forward",
+        "name": "TST0000021 -> GE0/0/1"
+      },
+      {
+        "id": "conn-contains-tst0000021-to-lab-cell0-f2c6a4226ace8647",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000021",
+        "target": "hpe.arubacentral::TST0000021/uplink/LAB-CELL0",
+        "direction": "forward",
+        "name": "TST0000021 -> LAB-CELL0"
+      },
+      {
+        "id": "conn-network-00-00-5e-00-53-a1-to-w-1-2d2e7e2fbbc5adc6",
+        "type": "network",
+        "source": "hpe.arubacentral::bssid/00:00:5e:00:53:a1",
+        "target": "hpe.arubacentral::wlan/w-1",
+        "direction": "forward",
+        "name": "broadcasts LAB-WLAN",
+        "properties": {
+          "relation": "broadcasts"
+        }
+      },
+      {
+        "id": "conn-network-00-00-5e-00-53-c1-to-tst0000011-7b7007c02d60029d",
+        "type": "network",
+        "source": "hpe.arubacentral::client/00:00:5e:00:53:c1",
+        "target": "hpe.arubacentral::TST0000011",
+        "direction": "forward",
+        "name": "connected via TST0000011",
+        "status": "active",
+        "properties": {
+          "relation": "attached"
+        }
+      },
+      {
+        "id": "conn-network-00-00-5e-00-53-c2-to-2-1be7110951f3e607",
+        "type": "network",
+        "source": "hpe.arubacentral::client/00:00:5e:00:53:c2",
+        "target": "hpe.arubacentral::TST0000001/interface/1/1/2",
+        "direction": "forward",
+        "name": "connected via 1/1/2",
+        "status": "active",
+        "properties": {
+          "port": "1/1/2",
+          "relation": "attached"
+        }
+      },
+      {
+        "id": "conn-network-1-to-eth0-a6bf3bd43996f668",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000001/interface/1/1/1",
+        "target": "hpe.arubacentral::TST0000011/port/eth0",
+        "direction": "bidirectional",
+        "name": "TST0000001:1/1/1 <-> TST0000011:eth0",
+        "status": "active",
+        "properties": {
+          "health": "Good",
+          "observations": 2,
+          "relation": "neighbor",
+          "source_port": "1/1/1",
+          "target_port": "eth0"
+        }
+      },
+      {
+        "id": "conn-network-1-to-tpd-00005e005399-cbcde13ad1e21c09",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000002/interface/2/1/1",
+        "target": "hpe.arubacentral::tpd_00005e005399",
+        "direction": "bidirectional",
+        "name": "TST0000002:2/1/1 <-> tpd_00005e005399:",
+        "properties": {
+          "observations": 1,
+          "relation": "neighbor",
+          "source_port": "2/1/1"
+        }
+      },
+      {
+        "id": "conn-network-49-to-49-b797305097e64982",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000004/interface/1/1/49",
+        "target": "hpe.arubacentral::TST0000005/interface/1/1/49",
+        "direction": "bidirectional",
+        "name": "TST0000004:1/1/49 <-> TST0000005:1/1/49",
+        "status": "active",
+        "properties": {
+          "health": "Good",
+          "observations": 2,
+          "relation": "neighbor",
+          "source_port": "1/1/49",
+          "target_port": "1/1/49"
+        }
+      },
+      {
+        "id": "conn-network-50-to-50-3073919fb0b2ee41",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000004/interface/1/1/50",
+        "target": "hpe.arubacentral::TST0000005/interface/1/1/50",
+        "direction": "bidirectional",
+        "name": "TST0000004:1/1/50 <-> TST0000005:1/1/50",
+        "status": "active",
+        "properties": {
+          "health": "Good",
+          "observations": 2,
+          "relation": "neighbor",
+          "source_port": "1/1/50",
+          "target_port": "1/1/50"
+        }
+      },
+      {
+        "id": "conn-network-tst0000011-to-w-1-c2ebb0943935f49f",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::wlan/w-1",
+        "direction": "forward",
+        "name": "broadcasts LAB-WLAN",
+        "status": "active",
+        "properties": {
+          "band": "5 GHz",
+          "relation": "broadcasts",
+          "vlan": "10"
+        }
+      },
+      {
+        "id": "conn-network-tst0000012-to-w-1-65f703045c97bf8d",
+        "type": "network",
+        "source": "hpe.arubacentral::TST0000012",
+        "target": "hpe.arubacentral::wlan/w-1",
+        "direction": "forward",
+        "name": "broadcasts LAB-WLAN",
+        "status": "active",
+        "properties": {
+          "band": "5 GHz",
+          "relation": "broadcasts",
+          "vlan": "10"
+        }
+      },
+      {
+        "id": "conn-osiris.hpe.arubacentral.tunnel-tst0000011-to-198-51-100-7-333d32574361ba82",
+        "type": "osiris.hpe.arubacentral.tunnel",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::tunnel-endpoint/198.51.100.7",
+        "direction": "forward",
+        "name": "t-2",
+        "status": "inactive",
+        "properties": {
+          "active": false,
+          "tunnel_id": "t-2"
+        }
+      },
+      {
+        "id": "conn-osiris.hpe.arubacentral.tunnel-tst0000011-to-198-51-100-7-497bf95f7944dd4b",
+        "type": "osiris.hpe.arubacentral.tunnel",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::tunnel-endpoint/198.51.100.7",
+        "direction": "forward",
+        "name": "t-3",
+        "status": "inactive",
+        "properties": {
+          "active": false,
+          "tunnel_id": "t-3"
+        }
+      },
+      {
+        "id": "conn-osiris.hpe.arubacentral.tunnel-tst0000011-to-tst0000021-e0d6ff59ccd51773",
+        "type": "osiris.hpe.arubacentral.tunnel",
+        "source": "hpe.arubacentral::TST0000011",
+        "target": "hpe.arubacentral::TST0000021",
+        "direction": "forward",
+        "name": "LAB-TUNNEL-1",
+        "status": "active",
+        "properties": {
+          "active": true,
+          "encapsulation_type": "GRE",
+          "tunnel_id": "t-1"
+        }
+      },
+      {
+        "id": "conn-osiris.hpe.arubacentral.vsx-tst0000004-to-tst0000005-feb1278f997ca8e8",
+        "type": "osiris.hpe.arubacentral.vsx",
+        "source": "hpe.arubacentral::TST0000004",
+        "target": "hpe.arubacentral::TST0000005",
+        "direction": "bidirectional",
+        "name": "VSX",
+        "status": "active",
+        "properties": {
+          "health": "Good",
+          "keepalive_status": "Established",
+          "source_isl_port": "lag256",
+          "source_role": "primary",
+          "target_isl_port": "lag256",
+          "target_role": "secondary"
+        }
+      }
+    ],
+    "groups": [
+      {
+        "id": "group-logical.devicegroup-lab-group-ap-811142c246bfa551",
+        "type": "logical.devicegroup",
+        "name": "LAB-GROUP-AP",
+        "members": [
+          "hpe.arubacentral::TST0000011",
+          "hpe.arubacentral::TST0000012"
+        ],
+        "properties": {
+          "account_device_count": 3,
+          "device_type": "AP"
+        }
+      },
+      {
+        "id": "group-logical.site-1001-099015cf9c35b3cf",
+        "type": "logical.site",
+        "name": "MXP",
+        "members": [
+          "hpe.arubacentral::TST0000001",
+          "hpe.arubacentral::TST0000002",
+          "hpe.arubacentral::TST0000003",
+          "hpe.arubacentral::TST0000004",
+          "hpe.arubacentral::TST0000005",
+          "hpe.arubacentral::TST0000011",
+          "hpe.arubacentral::TST0000012",
+          "hpe.arubacentral::TST0000021"
+        ]
+      },
+      {
+        "id": "group-network.vlan-tst0000001-vlan-10-74f5eb940905aeef",
+        "type": "network.vlan",
+        "name": "VLAN 10",
+        "description": "LAB-USERS",
+        "members": [
+          "hpe.arubacentral::TST0000001/interface/1/1/2",
+          "hpe.arubacentral::TST0000002/interface/2/1/1"
+        ],
+        "properties": {
+          "device_serial": "TST0000001",
+          "state": "Up",
+          "tagged_ports": [
+            "2/1/1"
+          ],
+          "unresolved_ports": 1,
+          "untagged_ports": [
+            "1/1/2",
+            "9/9/9"
+          ],
+          "vlan_id": 10,
+          "vlan_name": "LAB-USERS"
+        }
+      },
+      {
+        "id": "group-network.vlan-tst0000004-vlan-10-3d9608ab608a20f0",
+        "type": "network.vlan",
+        "name": "VLAN 10",
+        "description": "LAB-USERS",
+        "members": [
+          "hpe.arubacentral::TST0000004/interface/1/1/1",
+          "hpe.arubacentral::TST0000004/interface/1/1/49",
+          "hpe.arubacentral::TST0000004/interface/1/1/50"
+        ],
+        "properties": {
+          "device_serial": "TST0000004",
+          "lags": [
+            "lag1",
+            "lag2",
+            "lag256"
+          ],
+          "tagged_ports": [
+            "1/1/49",
+            "1/1/50"
+          ],
+          "untagged_ports": [
+            "1/1/1"
+          ],
+          "vlan_id": 10,
+          "vlan_name": "LAB-USERS"
+        }
+      },
+      {
+        "id": "group-network.vlan-tst0000005-vlan-10-5b7c6758d302f7c1",
+        "type": "network.vlan",
+        "name": "VLAN 10",
+        "description": "LAB-USERS",
+        "members": [
+          "hpe.arubacentral::TST0000005/interface/1/1/1",
+          "hpe.arubacentral::TST0000005/interface/1/1/49",
+          "hpe.arubacentral::TST0000005/interface/1/1/50"
+        ],
+        "properties": {
+          "device_serial": "TST0000005",
+          "lags": [
+            "lag1",
+            "lag2",
+            "lag256"
+          ],
+          "tagged_ports": [
+            "1/1/49",
+            "1/1/50"
+          ],
+          "untagged_ports": [
+            "1/1/1"
+          ],
+          "vlan_id": 10,
+          "vlan_name": "LAB-USERS"
+        }
+      },
+      {
+        "id": "group-network.vlan-tst0000021-vlan-10-8382fbcabe094c95",
+        "type": "network.vlan",
+        "name": "VLAN 10",
+        "description": "LAB-USERS",
+        "members": [
+          "hpe.arubacentral::TST0000021/port/GE0/0/0"
+        ],
+        "properties": {
+          "device_serial": "TST0000021",
+          "ipv4": "192.0.2.1",
+          "ipv4_mask": "255.255.255.0",
+          "state": "Up",
+          "unresolved_ports": 1,
+          "vlan_id": 10,
+          "vlan_name": "LAB-USERS"
+        }
+      },
+      {
+        "id": "group-osiris.hpe.arubacentral.lag-tst0000001-lag-lag1-0f2828f3de6632ec",
+        "type": "osiris.hpe.arubacentral.lag",
+        "name": "lag1",
+        "members": [
+          "hpe.arubacentral::TST0000002/interface/2/1/1",
+          "hpe.arubacentral::TST0000003/interface/3/1/1"
+        ],
+        "properties": {
+          "device_serial": "TST0000001",
+          "lag_id": "lag1",
+          "port_count": 2
+        }
+      },
+      {
+        "id": "group-osiris.hpe.arubacentral.stack-tststack01-7ecee9a3ec32f051",
+        "type": "osiris.hpe.arubacentral.stack",
+        "name": "Stack TSTSTACK01",
+        "members": [
+          "hpe.arubacentral::TST0000001",
+          "hpe.arubacentral::TST0000002",
+          "hpe.arubacentral::TST0000003"
+        ],
+        "properties": {
+          "conductor_serial": "TST0000001",
+          "member_count": 3,
+          "stack_id": "TSTSTACK01",
+          "stack_type": "VSF",
+          "topology": "Chain"
+        },
+        "extensions": {
+          "osiris.hpe.arubacentral": {
+            "raw": {
+              "id": "TSTSTACK01",
+              "members": [
+                {
+                  "serialNumber": "TST0000001",
+                  "stackMemberId": 1,
+                  "switchRole": "Conductor"
+                },
+                {
+                  "serialNumber": "TST0000002",
+                  "stackMemberId": 2,
+                  "switchRole": "Member"
+                },
+                {
+                  "serialNumber": "TST0000003",
+                  "stackMemberId": 3,
+                  "switchRole": "Standby"
+                }
+              ],
+              "stackType": "VSF",
+              "topology": "Chain"
+            }
+          }
+        }
+      },
+      {
+        "id": "group-osiris.hpe.arubacentral.swarm-cl1-bc2c9b8c0894671a",
+        "type": "osiris.hpe.arubacentral.swarm",
+        "name": "LAB-SWARM-CL1",
+        "members": [
+          "hpe.arubacentral::TST0000011",
+          "hpe.arubacentral::TST0000012"
+        ],
+        "properties": {
+          "cluster_id": "CL1",
+          "conductor_serial": "TST0000011"
+        }
+      }
+    ]
+  }
+}

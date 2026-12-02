@@ -1,0 +1,171 @@
+{
+  "count": 7,
+  "items": [
+    {
+      "deployment": "Stack",
+      "deviceName": "LAB-SW01",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000001",
+      "ipv4": "192.0.2.1",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:01",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000001",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "stackId": "TSTSTACK01",
+      "status": "ONLINE",
+      "switchRole": "Conductor",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deployment": "Stack",
+      "deviceName": "LAB-SW01-2",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000002",
+      "ipv4": "192.0.2.2",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:02",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000002",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "stackId": "TSTSTACK01",
+      "status": "ONLINE",
+      "switchRole": "Member",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deployment": "Stack",
+      "deviceName": "LAB-SW01-3",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000003",
+      "ipv4": "192.0.2.3",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:03",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000003",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "stackId": "TSTSTACK01",
+      "status": "OFFLINE",
+      "switchRole": "Standby",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deployment": "VSX",
+      "deviceName": "LAB-SW04",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000004",
+      "ipv4": "192.0.2.4",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:04",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000004",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "status": "ONLINE",
+      "switchRole": "Standalone",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deployment": "VSX",
+      "deviceName": "LAB-SW05",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000005",
+      "ipv4": "192.0.2.5",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:05",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000005",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "status": "ONLINE",
+      "switchRole": "Standalone",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deployment": "Standalone",
+      "deviceName": "TEST-SW41",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000041",
+      "ipv4": "192.0.2.41",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:41",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000041",
+      "siteId": "1002",
+      "siteName": "BRANCH-00",
+      "status": "ONLINE",
+      "switchRole": "Standalone",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    },
+    {
+      "deviceName": "FAKE-NOSERIAL",
+      "id": "sw-noserial",
+      "siteId": "1001",
+      "status": "ONLINE"
+    }
+  ],
+  "next": null
+}

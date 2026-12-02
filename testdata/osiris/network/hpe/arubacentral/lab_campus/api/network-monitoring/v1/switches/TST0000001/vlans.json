@@ -1,0 +1,22 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "id": "10",
+      "name": "LAB-USERS",
+      "status": "Up",
+      "taggedPorts": [
+        "2/1/1"
+      ],
+      "untaggedPorts": [
+        "1/1/2",
+        "9/9/9"
+      ]
+    },
+    {
+      "id": "abc",
+      "name": "invalid"
+    }
+  ],
+  "total": 2
+}

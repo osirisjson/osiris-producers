@@ -1,0 +1,225 @@
+{
+  "$schema": "https://osirisjson.org/schema/v1.0/osiris.schema.json",
+  "version": "1.0.0",
+  "metadata": {
+    "timestamp": "2026-01-15T10:00:00Z",
+    "generator": {
+      "name": "osirisjson-producer-hpe-arubacentral",
+      "version": "0.2.0",
+      "url": "https://docs.osirisjson.org/osiris-producers/network/hpe"
+    },
+    "scope": {
+      "description": "HPE Aruba Networking Central site \"FACTORY-00\" (site ID 1001). Collection partial; incomplete endpoints: /network-monitoring/v1/clients, /network-monitoring/v1/gateways, /network-monitoring/v1/switches/{serial}/hardware-categories. Connected clients only; configuration intent is not collected.",
+      "purpose": "documentation",
+      "providers": [
+        "hpe.arubacentral"
+      ],
+      "sites": [
+        "FACTORY-00"
+      ],
+      "clusters": [
+        "eucentral3"
+      ]
+    },
+    "osiris.hpe.arubacentral": {
+      "collection": {
+        "endpoints": [
+          {
+            "endpoint": "/network-config/v1/device-groups",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-config/v1/sites",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/clients",
+            "calls": 1,
+            "ok": 0,
+            "failed": 1,
+            "items": 0,
+            "errors": {
+              "forbidden": 1
+            }
+          },
+          {
+            "endpoint": "/network-monitoring/v1/config-health/{serial}/summary",
+            "calls": 1,
+            "ok": 0,
+            "absent": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways",
+            "calls": 1,
+            "ok": 0,
+            "failed": 1,
+            "items": 0,
+            "errors": {
+              "forbidden": 1
+            }
+          },
+          {
+            "endpoint": "/network-monitoring/v1/neighbours/{serial}",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-device-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/hardware-categories",
+            "calls": 1,
+            "ok": 0,
+            "failed": 1,
+            "items": 0,
+            "errors": {
+              "server_error": 1
+            }
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/interfaces",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/lag",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches/{serial}/vlans",
+            "calls": 1,
+            "ok": 1,
+            "items": 0
+          }
+        ],
+        "outcome": "partial",
+        "site_id": "1001"
+      }
+    }
+  },
+  "topology": {
+    "resources": [
+      {
+        "id": "hpe.arubacentral::TST0000051",
+        "type": "network.switch",
+        "name": "FAKE-SW51",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "TST0000051",
+          "type": "SWITCH",
+          "model": "TEST-6300M",
+          "site": "FACTORY-00",
+          "source": "aruba-new-central-api",
+          "version": "10.13.1000"
+        },
+        "status": "active",
+        "state": "ONLINE",
+        "properties": {
+          "cpu_utilization_pct": 12.5,
+          "deployment": "Standalone",
+          "ipv4": "192.0.2.51",
+          "last_seen_at": "2026-01-01T00:00:00Z",
+          "mac_address": "00:00:5e:00:53:51",
+          "memory_utilization_pct": 0,
+          "part_number": "TST-J0001",
+          "serial_number": "TST0000051",
+          "site_id": "1001",
+          "switch_role": "Standalone",
+          "switch_type": "AOS-CX",
+          "system_temperature_celsius": 41.5,
+          "uptime_seconds": 86400
+        }
+      },
+      {
+        "id": "hpe.arubacentral::TST0000051/interface/1/1/1",
+        "type": "network.interface",
+        "name": "1/1/1",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "if-TST0000051-1-1-1",
+          "source": "aruba-new-central-api"
+        },
+        "status": "active",
+        "properties": {
+          "admin_status": "Up",
+          "device_serial": "TST0000051",
+          "duplex": "Full",
+          "mtu": 1500,
+          "native_vlan": 1,
+          "oper_status": "Up",
+          "speed_mbps": 1000
+        }
+      },
+      {
+        "id": "hpe.arubacentral::site/1001",
+        "type": "physical.building",
+        "name": "FACTORY-00",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "1001",
+          "site": "FACTORY-00",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown"
+      }
+    ],
+    "connections": [
+      {
+        "id": "conn-contains-1001-to-tst0000051-187fb5cea91255f5",
+        "type": "contains",
+        "source": "hpe.arubacentral::site/1001",
+        "target": "hpe.arubacentral::TST0000051",
+        "direction": "forward",
+        "name": "FAKE-SW51"
+      },
+      {
+        "id": "conn-contains-tst0000051-to-1-75c3d3db9bb36cc2",
+        "type": "contains",
+        "source": "hpe.arubacentral::TST0000051",
+        "target": "hpe.arubacentral::TST0000051/interface/1/1/1",
+        "direction": "forward",
+        "name": "TST0000051 -> 1/1/1"
+      }
+    ],
+    "groups": [
+      {
+        "id": "group-logical.site-1001-099015cf9c35b3cf",
+        "type": "logical.site",
+        "name": "FACTORY-00",
+        "members": [
+          "hpe.arubacentral::TST0000051"
+        ]
+      }
+    ]
+  }
+}

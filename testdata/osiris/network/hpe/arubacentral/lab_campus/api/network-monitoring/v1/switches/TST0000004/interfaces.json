@@ -1,0 +1,42 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000004-1-1-49",
+      "mtu": 1500,
+      "name": "1/1/49",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000004",
+      "speed": 10000,
+      "status": "Up"
+    },
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000004-1-1-50",
+      "mtu": 1500,
+      "name": "1/1/50",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000004",
+      "speed": 10000,
+      "status": "Up"
+    },
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000004-1-1-1",
+      "mtu": 1500,
+      "name": "1/1/1",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000004",
+      "speed": 1000,
+      "status": "Up"
+    }
+  ],
+  "total": 3
+}

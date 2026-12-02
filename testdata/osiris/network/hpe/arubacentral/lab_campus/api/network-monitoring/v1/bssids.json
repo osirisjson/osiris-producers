@@ -1,0 +1,26 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "bssid": "00:00:5E:00:53:A1",
+      "clientCount": 2,
+      "macAddress": "00:00:5E:00:53:A0",
+      "radioNumber": 1,
+      "serialNumber": "TST0000011",
+      "wlanName": "LAB-WLAN"
+    },
+    {
+      "bssid": "not-a-mac",
+      "radioNumber": 1,
+      "serialNumber": "TST0000011",
+      "wlanName": "LAB-WLAN"
+    },
+    {
+      "bssid": "00:00:5e:00:53:b1",
+      "radioNumber": 0,
+      "serialNumber": "TST0000031",
+      "wlanName": "TEST-GUEST"
+    }
+  ],
+  "next": null
+}

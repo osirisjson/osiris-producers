@@ -1,0 +1,12 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "band": "5 GHz",
+      "status": "Up",
+      "vlan": "10",
+      "wlanName": "LAB-WLAN"
+    }
+  ],
+  "next": null
+}

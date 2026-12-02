@@ -1,0 +1,13 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "id": "p-TST0000011",
+      "macAddress": "00:00:5E:00:53:31",
+      "name": "eth0",
+      "speed": "1 Gbps",
+      "status": "Up"
+    }
+  ],
+  "next": null
+}

@@ -1,0 +1,71 @@
+{
+  "count": 6,
+  "items": [
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000001-1-1-1",
+      "mtu": 1500,
+      "name": "1/1/1",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000001",
+      "speed": 1000,
+      "status": "Up"
+    },
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000001-1-1-2",
+      "mtu": 1500,
+      "name": "1/1/2",
+      "nativeVlan": 1,
+      "operStatus": "Down",
+      "serialNumber": "TST0000001",
+      "speed": 0,
+      "status": "Down"
+    },
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000002-2-1-1",
+      "mtu": 1500,
+      "name": "2/1/1",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000002",
+      "speed": 1000,
+      "status": "Up"
+    },
+    {
+      "adminStatus": "Up",
+      "description": "member port with a reused label",
+      "duplex": "Full",
+      "id": "if-TST0000002-1-1-1",
+      "mtu": 1500,
+      "name": "1/1/1",
+      "nativeVlan": 1,
+      "operStatus": "Up",
+      "serialNumber": "TST0000002",
+      "speed": 1000,
+      "status": "Up"
+    },
+    {
+      "adminStatus": "Up",
+      "duplex": "Full",
+      "id": "if-TST0000003-3-1-1",
+      "mtu": 1500,
+      "name": "3/1/1",
+      "nativeVlan": 1,
+      "operStatus": "Down",
+      "serialNumber": "TST0000003",
+      "speed": 1000,
+      "status": "Down"
+    },
+    {
+      "serialNumber": "TST0000001",
+      "status": "Up"
+    }
+  ],
+  "total": 6
+}

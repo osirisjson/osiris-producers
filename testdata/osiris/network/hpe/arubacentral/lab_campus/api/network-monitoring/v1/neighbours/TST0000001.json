@@ -1,0 +1,37 @@
+{
+  "id": "TSTSTACK01",
+  "neighbours": [
+    {
+      "health": "Good",
+      "localPort": "1/1/1",
+      "memberSerial": "TST0000001",
+      "name": "neighbor label",
+      "serial": "TST0000011",
+      "toPort": "eth0",
+      "type": "Access Point"
+    },
+    {
+      "localPort": "2/1/1",
+      "memberSerial": "TST0000002",
+      "name": "FAKE-PHONE",
+      "serial": "tpd_00005e005399",
+      "siteId": "1001",
+      "toPort": "",
+      "type": "Unmanaged"
+    },
+    {
+      "localPort": "1/1/2",
+      "name": "self",
+      "serial": "TST0000001",
+      "toPort": "1/1/2",
+      "type": "Switch"
+    },
+    {
+      "localPort": "1/1/1",
+      "serial": "TSTSTACK01",
+      "toPort": "",
+      "type": "Stack"
+    }
+  ],
+  "type": "SWITCH"
+}

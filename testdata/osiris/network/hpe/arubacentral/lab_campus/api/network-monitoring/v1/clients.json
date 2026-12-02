@@ -1,0 +1,45 @@
+{
+  "count": 4,
+  "items": [
+    {
+      "clientCategory": "Computer",
+      "clientConnectionType": "Wireless",
+      "clientName": "TEST-LAPTOP",
+      "clientOperatingSystem": "TestOS",
+      "connectedDeviceSerial": "TST0000011",
+      "hostName": "test-laptop.example.com",
+      "id": "c-1",
+      "ipv4": "192.0.2.201",
+      "macAddress": "00:00:5E:00:53:C1",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "status": "Connected",
+      "userName": "user@example.org",
+      "wlanName": "LAB-WLAN"
+    },
+    {
+      "clientConnectionType": "Wired",
+      "connectedDeviceSerial": "TST0000001",
+      "id": "c-2",
+      "ipv4": "192.0.2.202",
+      "macAddress": "00:00:5E:00:53:C2",
+      "port": "1/1/2",
+      "siteId": "1001",
+      "status": "Connected"
+    },
+    {
+      "id": "c-3",
+      "macAddress": "bad",
+      "siteId": "1001",
+      "status": "Connected"
+    },
+    {
+      "connectedDeviceSerial": "TST0000031",
+      "id": "c-4",
+      "macAddress": "00:00:5E:00:53:C4",
+      "siteId": "1002",
+      "status": "Connected"
+    }
+  ],
+  "next": null
+}

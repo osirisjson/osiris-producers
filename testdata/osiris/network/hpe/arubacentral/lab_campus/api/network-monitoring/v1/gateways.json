@@ -1,0 +1,21 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "cpuUtilization": 0,
+      "deviceName": "LAB-GW21",
+      "firmwareVersion": "10.6.0.0",
+      "id": "gw-21",
+      "ipAddress": "192.0.2.21",
+      "macAddress": "00:00:5E:00:53:21",
+      "memoryUtilization": 20.0,
+      "model": "TEST-9004",
+      "serialNumber": "TST0000021",
+      "siteId": "1001",
+      "siteName": "MXP",
+      "status": "ONLINE",
+      "type": "GATEWAY"
+    }
+  ],
+  "next": null
+}

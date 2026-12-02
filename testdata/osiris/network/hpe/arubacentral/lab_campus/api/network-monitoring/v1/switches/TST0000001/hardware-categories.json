@@ -1,0 +1,26 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "cpu": {
+        "health": "Good"
+      },
+      "fans": {
+        "health": "Poor",
+        "totalCount": 2,
+        "upCount": 1
+      },
+      "memory": {
+        "health": "Good"
+      },
+      "serialNumber": "TST0000001"
+    },
+    {
+      "cpu": {
+        "health": "Poor"
+      },
+      "serialNumber": "TST0000003"
+    }
+  ],
+  "total": 2
+}

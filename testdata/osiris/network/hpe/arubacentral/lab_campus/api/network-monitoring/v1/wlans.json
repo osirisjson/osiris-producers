@@ -1,0 +1,25 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "band": "all",
+      "id": "w-1",
+      "security": "wpa3-enterprise",
+      "status": "Up",
+      "vlan": "10",
+      "wlanName": "LAB-WLAN"
+    },
+    {
+      "id": "w-2",
+      "security": "open",
+      "status": "Up",
+      "wlanName": "TEST-GUEST"
+    },
+    {
+      "id": "w-3",
+      "status": "Up",
+      "wlanName": "TEST-UNUSED"
+    }
+  ],
+  "next": null
+}

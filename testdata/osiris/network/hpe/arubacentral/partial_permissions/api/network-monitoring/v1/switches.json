@@ -1,0 +1,32 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "deployment": "Standalone",
+      "deviceName": "FAKE-SW51",
+      "firmwareVersion": "10.13.1000",
+      "id": "sw-TST0000051",
+      "ipv4": "192.0.2.51",
+      "jNumber": "TST-J0001",
+      "lastSeenAt": 1767225600000,
+      "macAddress": "00:00:5E:00:53:51",
+      "model": "TEST-6300M",
+      "serialNumber": "TST0000051",
+      "siteId": "1001",
+      "siteName": "FACTORY-00",
+      "status": "ONLINE",
+      "switchRole": "Standalone",
+      "switchTrends": [
+        {
+          "cpuUtilization": 12.5,
+          "memoryUtilization": 0,
+          "systemTemperature": 41.5
+        }
+      ],
+      "switchType": "AOS-CX",
+      "type": "SWITCH",
+      "uptimeInMillis": 86400000
+    }
+  ],
+  "next": null
+}

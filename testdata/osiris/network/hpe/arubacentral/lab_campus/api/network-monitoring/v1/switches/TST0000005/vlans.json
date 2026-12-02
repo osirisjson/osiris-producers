@@ -1,0 +1,24 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "id": "10",
+      "interfaces": [
+        "1/1/49-1/1/50",
+        "1/1/1",
+        "lag256",
+        "lag1-lag2",
+        "Unassigned"
+      ],
+      "name": "LAB-USERS",
+      "taggedPorts": [
+        "1/1/49",
+        "1/1/50"
+      ],
+      "untaggedPorts": [
+        "1/1/1"
+      ]
+    }
+  ],
+  "total": 1
+}

@@ -1,0 +1,16 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "id": "u-1",
+      "name": "GE0/0/1",
+      "status": "Up"
+    },
+    {
+      "id": "u-2",
+      "name": "LAB-CELL0",
+      "status": "Down"
+    }
+  ],
+  "total": 2
+}
