@@ -15,15 +15,22 @@ Explain briefly how and what you tested.
 - [ ] I linked the relevant issue/discussion (or explained why none exists)
 - [ ] I kept scope focused and avoided unrelated changes
 - [ ] I added/updated tests (if applicable)
-- [ ] I ran `go vet ./...`, `go build ./...`, and `go test ./...`
+- [ ] I updated docs/examples (if applicable)
+- [ ] I ran formatting/linking/tools used by this repo (if applicable)
+- [ ] I MUST NOT include real production data (IPs, hostnames,
+  credentials, serial numbers etc.) in code, tests, or docs
+- [ ] `go vet ./...` pass clean
+- [ ] `go build ./...` pass clean
+- [ ] `go test ./...` pass clean including the `TDP_INCLUDE_UNTRACKED=1 go test -count=1 ./internal/policies/testdatapolicy` [test data policy](docs/policies/OSIRIS-PRODUCER-TEST-DATA-POLICY.md)
+  check on every example address, name and credential I added
+- [ ] `./scripts/validate_golden.sh`: all golden documents pass clean
+  the canonical CLI at the strict profile.
 - [ ] I updated the affected producer's `CHANGELOG.md` and the root
       `CHANGELOG.md` (if behavior changed)
 - [ ] I bumped `generatorVersion` in the producer source to match the
       `CHANGELOG.md` entry (if this is a release-bound change)
 - [ ] Commit messages follow Conventional Commits (`feat`, `fix`, `docs`,
       `chore`, `test`, `refactor`)
-- [ ] I MUST NOT include real production data (IPs, hostnames, credentials,
-      serial numbers etc.) in code, tests, or docs
 
 ## Breaking changes
 <!-- If none, write "None". Otherwise describe what consumers must change. -->

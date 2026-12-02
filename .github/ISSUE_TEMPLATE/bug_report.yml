@@ -2,14 +2,17 @@ name: OSIRIS JSON Producer Bug report
 description: Report incorrect, missing, or invalid output from an OSIRIS JSON producer.
 title: "bug: <short summary>"
 labels: ["bug", "triage"]
+assignees: []
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug. Please search open and
-        closed issues first to avoid duplicates see also [CONTRIBUTING.md](https://github.com/osirisjson/osiris-producers/blob/main/CONTRIBUTING.md).
+        Thanks for taking the time to report a bug. Please search open
+        and closed issues first to avoid duplicates; see also [CONTRIBUTING.md](https://github.com/osirisjson/osiris-producers/blob/main/CONTRIBUTING.md).
 
-        Do not paste real production data (IPs, hostnames, credentials, serial numbers). If needed use the test data ranges from RFC5737/RFC3849 instead.
+        Do not paste real production data (IPs, hostnames, credentials,
+        serial numbers). If needed use the test data ranges from
+        RFC5737/RFC3849 instead.
 
   - type: dropdown
     id: producer
@@ -22,6 +25,7 @@ body:
         - Cisco APIC (osiris/network/cisco/apic)
         - Cisco IOS-XE (osiris/network/cisco/iosxe)
         - Cisco NX-OS (osiris/network/cisco/nxos)
+        - Cisco Catalyst SD-WAN Manager (osiris/network/cisco/catalyst-sd-wan-manager)
         - HPE Aruba Networking Central (osiris/network/hpe/arubacentral)
         - pkg/sdk
         - pkg/osirismeta
@@ -33,11 +37,42 @@ body:
   - type: input
     id: version
     attributes:
-      label: Producer version
+      label: Release version
       description: >-
-        Output of `osirisjson-producer-<vendor> --version`, or the
-        `generatorVersion` field in the emitted document.
-      placeholder: "0.1.0"
+        Output of `osirisjson-producer --version` (or
+        `osirisjson-producer-<vendor> --version`).
+      placeholder: "0.15.0"
+    validations:
+      required: true
+
+  - type: input
+    id: generator-version
+    attributes:
+      label: Producer behavior version (optional)
+      description: >-
+        The `metadata.generator.version` value of the emitted OSIRIS
+        JSON document, when a document was produced.
+      placeholder: "0.2.0"
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      description: How was the producer installed?
+      options:
+        - Release binary (GitHub release archive)
+        - Homebrew
+        - Bundled osirisjson-producer binary
+        - go install / built from source
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: "linux/amd64, darwin/arm64, windows/amd64"
     validations:
       required: true
 
@@ -60,8 +95,8 @@ body:
     attributes:
       label: Steps to reproduce
       description: >-
-        Command line invocation and flags used. Use sanitized test data, not
-        real infrastructure details.
+        Command line invocation and flags used. Use sanitized test data,
+        not real infrastructure details.
       render: shell
     validations:
       required: true
@@ -71,14 +106,15 @@ body:
     attributes:
       label: Sanitized OSIRIS JSON excerpt (optional)
       description: >-
-        A minimal excerpt around the wrong or missing fields, with sensitive
-        values redacted or replaced with test data.
+        A minimal excerpt around the wrong or missing fields, with
+        sensitive values redacted or replaced with test data.
       render: json
 
   - type: input
     id: go-version
     attributes:
-      label: Go version
+      label: Go version (only when built from source)
+      description: Output of `go version`.
       placeholder: "go version go1.25.0 linux/amd64"
 
   - type: checkboxes

@@ -2,13 +2,14 @@ name: OSIRIS JSON New producer
 description: Propose adding a producer for a platform/vendor not yet implemented.
 title: "feat(<vendor>): add <vendor> producer"
 labels: ["new-producer", "triage"]
+assignees: []
 body:
   - type: markdown
     attributes:
       value: |
-        Before filing this, check whether the platform/vendor already has an empty
-        scaffolding directory under `osiris/` many are reserved but not
-        yet implemented. [See the roadmap](https://osirisjson.org/en/commitments/roadmap)
+        Before filing this, check whether the platform/vendor already
+        has an empty scaffolding directory under `osiris/` many are
+        reserved but not yet implemented. [See the roadmap](https://osirisjson.org/en/commitments/roadmap)
 
   - type: input
     id: vendor
@@ -25,7 +26,7 @@ body:
       description: Producers are grouped by category under osiris/ and cmd/.
       options:
         - hyperscalers (e.g. aws, azure, gcp, alibaba, ibm, oracle, tencent)
-        - network (e.g. cisco, hpe, arista, eos, nokia, ubiquiti)
+        - network (e.g. cisco, hpe, arista, nokia, ubiquiti)
         - hostingproviders (e.g. digitalocean, hetzner, ovh, leaseweb)
         - compute
         - platforms (e.g. proxmox, vmware, nutanix, openstack)
@@ -41,8 +42,8 @@ body:
       label: Existing scaffolding
       options:
         - label: >-
-            This platform/vendor already has an empty scaffolding directory under
-            osiris/ (checked before filing this issue)
+            This platform/vendor already has an empty scaffolding
+            directory under osiris/ (checked before filing this issue)
 
   - type: textarea
     id: access
