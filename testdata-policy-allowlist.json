@@ -82,24 +82,6 @@
       "review_by": "2027-11-18"
     },
     {
-      "path": "osiris/network/hpe/arubacentral/arubacentral_test.go",
-      "rule": "OSIRIS-PR-TDP-009",
-      "fingerprint": "sha256:9d0397edca0a203630ef5b153ca1bbce",
-      "reason": "Fabricated tpd_ pseudo-serial with too few hex digits is the negative case proving the MAC decoder rejects it",
-      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
-      "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
-    },
-    {
-      "path": "osiris/network/hpe/arubacentral/arubacentral_test.go",
-      "rule": "OSIRIS-PR-TDP-009",
-      "fingerprint": "sha256:ed26a0b96b8b41172231d4b50568bfef",
-      "reason": "Fabricated tpd_ pseudo-serial with non-hex characters is the negative case proving the MAC decoder rejects it",
-      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
-      "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
-    },
-    {
       "path": "pkg/sdk/redact_test.go",
       "rule": "OSIRIS-PR-TDP-010",
       "fingerprint": "sha256:3c0f0bfd3b054b30e48f6d3386cf3bd4",

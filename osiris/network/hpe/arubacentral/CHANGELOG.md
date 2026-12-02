@@ -5,12 +5,13 @@ producer (also reachable as `osirisjson-producer-arubacentral`) are
 documented in this file.
 
 The format follows:
-- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Producer versioning follows:
-- [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
-To maintain a consistent line width across `CHANGELOG.md` and all file
-comments (excluding links, code examples, and tables), we adhere to:
+Specification versioning follows:
+- [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+
+To maintain a consistent line width across `CHANGELOG.md` and all
+documents (excluding links, code examples and tables), we adhere to:
 - [RFC 7994](https://datatracker.ietf.org/doc/html/rfc7994#section-4.3)
 
 This file tracks the **producer's behavior version**
@@ -22,6 +23,204 @@ the release-level index of which producers shipped under each tag.
 ---
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-11-29
+
+Correctness, security and interoperability release: the existing
+inventory is now scoped to its site, identified stably, linked port to
+port, accounted for endpoint by endpoint and published safely. Document
+format stays OSIRIS JSON 1.0.0; `provider.name` stays
+`hpe.arubacentral`.
+
+### Security
+
+- **Secrets are never exported.** `--safe-failure-mode log-and-redact`
+  now replaces every detected value (names, descriptions, properties,
+  extensions, raw payloads at any depth) and then scans the assembled
+  document again; a document that still carries a detectable secret
+  is not written. `--safe-failure-mode off` is removed (usage error).
+- **Safe diagnostics.** API errors carry the endpoint path template,
+  the HTTP status and a classified kind (`forbidden`, `not_found`,
+  `rate_limited`, ...), never the response body. Token endpoint errors
+  never quote the response.
+- **No redirects.** API, token and cluster-probe requests never follow
+  a redirect, so a bearer token or client secret is never replayed to
+  another origin. `--base-url` accepts an https origin only (no user
+  information, path, query or fragment).
+- **Credential file.** `--token-file` must be a regular file that is
+  not readable or writable by group or others (`chmod 600`). It is only
+  read: tokens and credentials are never written back to disk.
+  `template --generate` never overwrites an existing file.
+- **Private, atomic publication.** Documents are written through a
+  temporary file, synced and published under their final name only
+  when complete; an existing file is never replaced (a rerun within
+  the same second gets a numbered name). The output directory is
+  created `0700`, files `0600` and a path can never leave the output
+  directory.
+
+### Added
+
+- **Explicit authentication modes:** `--auth-mode` (or
+  `ARUBA_CENTRAL_AUTH_MODE` or the token file `auth_mode`): `central`
+  (Central-scoped personal API client, token minted at the HPE SSO
+  endpoint), `glp` (HPE GreenLake platform workspace client,
+  `--workspace-id`) and `token` (supplied access token, never renewed).
+  The mode is inferred only when the supplied fields are unambiguous.
+  Minted tokens are renewed before they expire and at most once per
+  token generation after a 401, shared by every request of the run.
+- **`--source-id`:** optional, non-secret identifier of the Central
+  instance (also `ARUBA_CENTRAL_SOURCE_ID` or the token file
+  `source_id`). When set it qualifies every resource, connection and
+  group ID and is recorded as `provider.system`, so documents of
+  different accounts never share an identifier.
+- **Collection outcome:** every API call is accounted per endpoint.
+  Each document carries its outcome (`complete`, `partial`) and its
+  limitations in `metadata.scope.description` and the namespaced
+  summary `metadata["osiris.hpe.arubacentral"].collection` (endpoint
+  calls, failures by class, omitted records). A 404 from a device the
+  inventory reports offline is classified `not_found_device_offline`.
+- **`--require-complete`:** a partial site fails the run.
+- **Stack groups** keyed by stack ID, with members from the switch list
+  and the stack members endpoint (queried once per stack).
+- **Neighbor links** from the documented `neighbours` response,
+  attributed to the stack member that owns the local port
+  (`memberSerial`).
+- **Site health counts:** `health_counts` and `alert_count`
+  (documentation), device, client and per device type counts (audit),
+  joined by native site ID.
+- `provider.model` (hardware model) on switches, access points and
+  gateways; `provider.type` carries the native resource type reported
+  by Central.
+- Interfaces, ports, radios and WLANs carry their own source ID in
+  `provider.native_id` (0.1.0 repeated the parent serial) and the
+  owning device in `device_serial`; BSSIDs add `mac_address` and
+  `radio_mac_address`.
+- VLAN groups record `lags` (LAG references, ranges expanded) and
+  expand port ranges such as `1/1/1-1/1/10`; `unresolved_ports` counts
+  only port names with no known interface.
+- Raw export (`--purpose audit --include-raw-body`) also covers switch
+  interfaces, VLANs, LAGs, hardware, AP and gateway ports, AP tunnels
+  and WLANs, gateway VLANs and uplinks, neighbor responses, radios,
+  BSSIDs, WLANs and stacks. Clients are never exported raw.
+
+### Changed
+
+- **Site scope:** sites are resolved to their native site ID
+  (`scopeId`) and every family is selected by it. Radios, BSSIDs,
+  swarms and device groups are emitted only when they belong to an
+  access point or device of the site, WLANs only when broadcast in the
+  site, clients only when connected in the site. `--site` accepts site
+  names or site IDs; a name shared by several sites is rejected. A
+  failed or empty site listing stops the run instead of exporting the
+  whole account unfiltered.
+- **Inventory first:** the site's managed devices are collected before
+  any relationship is resolved, so a managed device reported first as
+  another device's neighbor keeps its managed record.
+- **Requests:** account-wide lists are fetched once per run and shared
+  by every site. Cursor pagination continues while `next` is present
+  (a short page no longer ends it) and fails on a repeated cursor;
+  offset pagination follows server-capped pages up to the reported
+  total and fails on a repeated page. AP ports and AP WLANs use
+  cursor pagination as documented. 429 and 5xx are retried with
+  bounded backoff honoring `Retry-After`; 403 is never retried. Every
+  request honors cancellation (Ctrl-C) and response bodies are size
+  bounded. Config-health stops being queried for one device type of a
+  site after three failures without a success. A 401 fails only that
+  request: a supplied token is never disabled for the run and a token
+  minted less than 30 seconds earlier is not re-minted.
+- **Status:** a status is set only from evidence; anything else is
+  `unknown` (sites and BSSIDs were always `active`). Configuration
+  drift and hardware faults can lower an active device to `degraded`
+  but never change an inactive or unknown one. Gateway ports follow
+  their operational state; their health is a property. A reported zero
+  value is kept instead of dropped.
+- **Documentation purpose** names clients by their MAC address; host,
+  user and operating system fields stay audit only.
+- **Uplinks** are local gateway interfaces (an existing port is marked
+  `role: uplink`); no remote WAN endpoint is created.
+- **Output layout is flat:**
+  `<output>/hpe-arubacentral-<timestamp>-<site>.json` (0.1.0 wrote one
+  subdirectory per site). A site name that cannot form a safe file
+  name uses its site ID.
+- Exit status `2` for invalid flags and flag values (purpose, cluster,
+  base URL, source ID, auth mode, site selector), `1` when any selected
+  site failed. Duplicate records are counted as omitted.
+- Help and examples use `osirisjson-producer hpe arubacentral`.
+
+### Removed
+
+- Classic Central API Gateway refresh tokens: HPE documents them as
+  incompatible with New Central. A `refresh_token` in the credentials
+  stops the run with guidance to use a personal API client.
+- `--safe-failure-mode off`.
+- Writing tokens back to `--token-file`: client-credential modes mint
+  their own token for each run and keep it in memory only.
+- `osiris.hpe.arubacentral.uplinkendpoint` resources and
+  `osiris.hpe.arubacentral.uplink` connections.
+
+### Fixed
+
+- Account-wide radios, BSSIDs, WLANs and swarms no longer leak into
+  every site document.
+- Stack groups are emitted (0.1.0 queried the members endpoint with a
+  member serial and never produced one).
+- Neighbor responses are parsed (0.1.0 silently read every response as
+  empty).
+- Site health is parsed from the documented response (0.1.0 never
+  matched a health record).
+- Two parallel links between the same devices are two connections,
+  each between the ports' interfaces; reports from both ends of one
+  link merge into one connection. A device reported as its own
+  neighbor or VSX peer is rejected.
+- VSX peering is one connection whatever peer reports it.
+- Several tunnels to one destination keep distinct connections
+  (keyed by tunnel ID).
+- Stack member ports with the same label on different members are
+  never confused.
+
+### Migration from 0.1.0
+
+Unchanged identifiers (without `--source-id`): devices, switch
+interfaces, AP and gateway ports, radios, sites, clients, site groups,
+VLAN, LAG and device groups. Consumers comparing snapshots across the
+upgrade should expect these re-keyed families:
+
+| Family | 0.1.0 | 0.2.0 |
+|---|---|---|
+| WLAN | `wlan/<name>` | `wlan/<native WLAN id>` |
+| AP and BSSID broadcast links | target `wlan/<name>` | target `wlan/<id>` |
+| Neighbor links | device to device, no port in the ID | interface to interface (or device when the port is unknown), keyed by both ports |
+| Client attachment | client to device | client to the access port interface when known |
+| VSX peering | oriented by the reporting switch | endpoints ordered by ID |
+| AP tunnels | to `tunnel-endpoint/<name>` | to the managed gateway (MAC match), else `tunnel-endpoint/<MAC or IP or name>`, keyed by tunnel ID |
+| BSSID | `bssid/<as reported>` | `bssid/<normalized MAC>` |
+| Uplinks | `uplinkendpoint` resource | local `network.interface` |
+| Stack groups | (none emitted) | boundary is the stack ID |
+
+Renamed properties: switch `system_temperature` ->
+`system_temperature_celsius`; VLAN `status` -> `state`; VSX `role`,
+`peer_role`, `isl_port`, `peer_isl_port` -> `source_role`,
+`target_role`, `source_isl_port`, `target_isl_port`; neighbor
+`local_port`, `remote_port` -> `source_port`, `target_port`; device
+group `device_count` -> `account_device_count`. VLAN `vlan_id` is an
+integer for switch and gateway VLANs alike. Site `health_status`,
+`device_health`, `client_health`, `ap_health`, `switch_health`,
+`gateway_health` and `bridge_health` (never populated by 0.1.0) are
+replaced by `health_counts`, `device_health_counts`,
+`client_health_counts` and `device_type_health_counts`. Device group
+names use the group scope name.
+
+### Known limitations
+
+- The `glp` and `token` authentication modes are verified against the
+  documented token contract and synthetic tests only.
+- Config-health summary and issues may be unavailable to an account
+  (every device answers 404); the device groups then carry only the
+  members reported by access points.
+- Only connected clients are collected; disconnected and failed client
+  populations are not.
+- WLAN, BSSID and client links to a WLAN whose name is shared by
+  several account WLANs are withheld and counted as omitted.
 
 ## [0.1.0] - 2026-07-23
 
@@ -85,7 +284,7 @@ Initial HPE Aruba Networking Central producer release.
   across switches, APs and gateways; a neighbor of not-yet-known device
   category is stubbed as `osiris.hpe.arubacentral.device` (no standard
   OSIRIS JSON type exists for a generic, unclassified network device).
-- Sites (`osiris.hpe.arubacentral.site` no standard OSIRIS JSON
+- Sites (`physical.building` no standard OSIRIS JSON
   resource type exists for a physical site/campus; the closest narrative
   example, `logical.site`, is a group type for location-based grouping,
   not this producer's inventory-item-with-health-status shape) and
@@ -100,7 +299,7 @@ Initial HPE Aruba Networking Central producer release.
   (chapter 6.4.3's presentation layer membership only, no properties)
   with those same devices as members. Clients are intentionally not
   wired into either: they are numerous and already carry their site via
-  `provider.site`, and a site's `device_count` refers to infrastructure,
+  `provider.site` and a site's `device_count` refers to infrastructure,
   not end users.
 - Config-health compliance summary/issues folded onto the matching
   device resource as a drift-detection signal (status downgrade +
@@ -118,7 +317,7 @@ Initial HPE Aruba Networking Central producer release.
   the document was generated under document-wide context per OSIRIS JSON
   spec chapter 4.3.6/13.1.3.
 - Site health (`GET /network-monitoring/v1/sites-health`) folded onto
-  the matching `osiris.hpe.arubacentral.site` resource: overall health
+  the matching `physical.building` resource: overall health
   as a drift-detection signal (documentation; degrades the resource's
   status), plus device/client health breakdowns (audit only) - mirrors
   the device config-health enrichment. Best-effort: only the endpoint's
@@ -130,7 +329,7 @@ Initial HPE Aruba Networking Central producer release.
   payload and correct this).
 - Per-device-category site health
   (`GET /network-monitoring/v1/sites-device-health` AP/switch/gateway/
-  bridge health) folded onto `osiris.hpe.arubacentral.site`
+  bridge health) folded onto `physical.building`
   as `ap_health`/`switch_health`/`gateway_health`/`bridge_health` 
   audit only.
 - `Unmanaged` type neighbors (the devices Central sees via LLDP/CDP but
@@ -141,7 +340,7 @@ Initial HPE Aruba Networking Central producer release.
   serial (inferred pattern, not documented).
 - Isolated-device reports
   (`GET /network-monitoring/v1/isolated-devices/{site-id}`) attached as
-  raw data on the matching `osiris.hpe.arubacentral.site` resource
+  raw data on the matching `physical.building` resource
   audit + `--include-raw-body` only. Not modeled as named resources:
   the one tested example of this endpoint's response had an empty array,
   so per-device field names are unconfirmed.
@@ -225,7 +424,7 @@ Initial HPE Aruba Networking Central producer release.
   Corrected to float64, matching the PoE/power fields already on `SwitchTrend`.
 - Device-to-device topology (neighbor adjacency) was silently dropped
   entirely: `/neighbours/{serial}` doesn't use the `{"items": [...]}`
-  envelope every other list endpoint in this client does, and since the
+  envelope every other list endpoint in this client does and since the
   only caller checked `err == nil` with no logging, a parsing failure
   read as "no neighbors" instead of a bug - no switch-to-switch,
   switch-to-AP, or unmanaged-device adjacency was ever collected. A
@@ -240,11 +439,11 @@ Initial HPE Aruba Networking Central producer release.
   (`osiris.hpe.arubacentral.client` connections,
   `osiris.hpe.arubacentral.stack` groups) - these are filtered out to
   avoid double-counting/bogus stubs; genuine device types (`Switch`,
-  `Access Point`, `Gateway`, `Unmanaged`, and any not yet seen) are kept.
+  `Access Point`, `Gateway`, `Unmanaged` and any not yet seen) are kept.
 - Switch stacks: `/switches/{serial}/interfaces` and
   `/hardware-categories` 404 when queried by a non-conductor stack
   member's own serial (confirmed against a test); only the
-  stack's conductor accepts these two, and its response covers every
+  stack's conductor accepts these two and its response covers every
   physical member (each item carrying its own `serialNumber`).
   Collection now queries only the conductor for a stack and routes each
   returned interface/hardware item back to its own member's switch
@@ -257,7 +456,7 @@ Initial HPE Aruba Networking Central producer release.
   switched `/gateways/{serial}/ports` and `/aps/{serial}/tunnels` to
   cursor pagination per the reference (dormant bug: within limit range
   today, so not yet observed failing, but wrong pagination style).
-- `osiris.hpe.arubacentral.site` resources were not filtered by `--site`:
+- `physical.building` resources were not filtered by `--site`:
   a single-site export still listed every site in the account
   (`/network-config/v1alpha1/sites` was never passed through the same
   site filter already applied to switches/APs/gateways). The document
@@ -267,7 +466,7 @@ Initial HPE Aruba Networking Central producer release.
 - Same class of bug, found during tests against a multi-site account:
   `osiris.hpe.arubacentral.client` resources were not filtered by
   `--site` either. `/network-monitoring/v1/clients` is an account-wide
-  endpoint with no site-scoped query parameter, and unlike
+  endpoint with no site-scoped query parameter and unlike
   switches/APs/gateways/sites its result was never passed through
   `keepSite` before being transformed, so every site's export bundled
   every other site's clients too - inflating each document's size and
@@ -317,7 +516,7 @@ Initial HPE Aruba Networking Central producer release.
 - Not yet collected: `mon-topology` (redundant with device+neighbor data
   collected today), `mon-isolated-device`, gateway DHCP pools/leases,
   gateway WAN/LAN tunnel health summaries, application visibility,
-  firmware/audit/webhook/event services, and the full
+  firmware/audit/webhook/event services and the full
   `network-config/v1alpha1` configuration-management surface
   (deliberately out of scope - OSIRIS models topology, not
   configuration/IaC).
@@ -327,4 +526,5 @@ Initial HPE Aruba Networking Central producer release.
   account-scoped, not subscription-scoped.
 
 [Unreleased]: ../../../../CHANGELOG.md
-[0.1.0]: ../../../../CHANGELOG.md#010---2026-07-23
+[0.2.0]: ../../../../CHANGELOG.md#0150---2026-11-29
+[0.1.0]: ../../../../CHANGELOG.md#064---2026-07-23

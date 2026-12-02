@@ -86,6 +86,6 @@ Subcommands:
 Run 'osirisjson-producer hpe <subcommand> --help' for subcommand-specific flags.
 
 Examples:
-  osirisjson-producer arubacentral --cluster eu --token-file ./arubacentral-token.json
+  osirisjson-producer hpe arubacentral --cluster eu --token-file ./arubacentral-token.json
 `)
 }

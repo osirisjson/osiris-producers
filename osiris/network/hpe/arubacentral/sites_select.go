@@ -1,15 +1,21 @@
-// sites_select.go - Interactive site selection for the HPE Aruba
-// Networking Central OSIRIS JSON producer.
+// sites_select.go - Site selection for the HPE Aruba Networking
+// Central OSIRIS JSON producer.
 //
-// When --site is not given, the account's sites are listed on stderr
-// and the user picks a subset by number ("1", "1,3,5", "1-4",
-// combinations of these, or "all"). Site names are not sensitive, so
-// this reads from stdin/writes to stderr (unlike the credential prompts
-// in tty.go, which use /dev/tty so they still work when stdin is piped
-// and so secrets can be hidden).
+// Sites are always resolved to their native site ID (scopeId) before
+// collection and every later join uses that ID:
+//
+//   - --site takes comma-separated selectors, each matching a site ID
+//     exactly or a site name, a name shared by several sites is
+//     ambiguous and must be given as a site ID instead.
+//   - --all selects every site of the account.
+//   - otherwise the sites are listed on stderr and the user picks a
+//     subset by number ("1", "1,3,5", "1-4", "all").
+//
+// A failed or empty site listing stops the run: collection never falls
+// back to an unfiltered, account-wide export.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
@@ -17,130 +23,126 @@ package arubacentral
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
 )
 
-// resolveSites determines the site filter to collect: the explicit
-// --site flag value when given, otherwise an interactive pick from the
-// account's sites. When the sites endpoint is unavailable or returns
-// nothing (it is best-effort, see client.go), collection proceeds
-// unfiltered rather than blocking on a list that can't be shown.
-func resolveSites(cfg *Config, sitesFlag string) ([]string, error) {
-	if sitesFlag != "" {
-		var siteList []string
-		for s := range strings.SplitSeq(sitesFlag, ",") {
-			s = strings.TrimSpace(s)
-			if s != "" {
-				siteList = append(siteList, s)
+// siteNativeID returns the native identifier of a site: scopeId, or id
+// when scopeId is absent.
+func siteNativeID(s Site) string {
+	if s.ScopeID != "" {
+		return s.ScopeID
+	}
+	return s.ID
+}
+
+// allSiteRefs returns every site with a native ID, in listed order.
+func allSiteRefs(sites []Site) []SiteRef {
+	out := make([]SiteRef, 0, len(sites))
+	for _, s := range sites {
+		if id := siteNativeID(s); id != "" {
+			out = append(out, SiteRef{ID: id, Name: s.ScopeName})
+		}
+	}
+	return out
+}
+
+// resolveSiteSelectors resolves --site selectors (site IDs or names)
+// to sites. An unknown selector or a name shared by several sites is
+// an error, duplicates are collapsed.
+func resolveSiteSelectors(sites []Site, selectors []string) ([]SiteRef, error) {
+	byID := map[string]Site{}
+	byName := map[string][]Site{}
+	for _, s := range sites {
+		id := siteNativeID(s)
+		if id == "" {
+			continue
+		}
+		byID[id] = s
+		byName[s.ScopeName] = append(byName[s.ScopeName], s)
+	}
+	seen := map[string]bool{}
+	var out []SiteRef
+	for _, sel := range selectors {
+		var s Site
+		if hit, ok := byID[sel]; ok {
+			s = hit
+		} else {
+			matches := byName[sel]
+			switch len(matches) {
+			case 0:
+				return nil, fmt.Errorf("unknown site %q: no site has this name or site ID", sel)
+			case 1:
+				s = matches[0]
+			default:
+				ids := make([]string, len(matches))
+				for i, m := range matches {
+					ids[i] = siteNativeID(m)
+				}
+				return nil, fmt.Errorf("site name %q is ambiguous (site IDs %s); pass the site ID instead", sel, strings.Join(ids, ", "))
 			}
 		}
-		return siteList, nil
+		id := siteNativeID(s)
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, SiteRef{ID: id, Name: s.ScopeName})
+		}
 	}
-
-	return selectSitesFromAccount(NewClient(cfg, defaultLogger()))
-}
-
-// selectSitesFromAccount lists sites via client and hands them to the
-// interactive picker. Split out from resolveSites so tests can inject a
-// client pointed at a fake server instead of a real
-// Aruba Central account.
-func selectSitesFromAccount(client *Client) ([]string, error) {
-	sites, err := client.ListSites()
-	if err != nil || len(sites) == 0 {
-		fmt.Fprintln(os.Stderr, "no sites available to choose from (continuing with every site); pass --site explicitly to filter")
-		return nil, nil
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no sites selected")
 	}
-
-	return selectSitesInteractive(sites)
-}
-
-// resolveAllSites returns every site name in the account for --all,
-// without prompting the non-interactive equivalent of typing "all" at
-// the interactive picker, great for cron/CI automations
-// where no TTY is attached.
-func resolveAllSites(cfg *Config) ([]string, error) {
-	return allSitesFromAccount(NewClient(cfg, defaultLogger()))
-}
-
-// allSitesFromAccount lists every site name via client,
-// non-interactively. Split out from resolveAllSites so tests can inject
-// a client pointed at a fake server instead of a real Aruba Central
-// account. Degrades the same way selectSitesFromAccount does when the
-// (best-effort, see client.go) sites endpoint is unavailable or empty:
-// falls back to an unfiltered single-document collection rather than
-// failing the run outright.
-func allSitesFromAccount(client *Client) ([]string, error) {
-	sites, err := client.ListSites()
-	if err != nil || len(sites) == 0 {
-		fmt.Fprintln(os.Stderr, "no sites available to enumerate for --all (continuing with every site unfiltered)")
-		return nil, nil
-	}
-	return allSiteNames(sites), nil
-}
-
-// allSiteNames extracts every site's ScopeName, in listed order.
-func allSiteNames(sites []Site) []string {
-	names := make([]string, len(sites))
-	for i, s := range sites {
-		names[i] = s.ScopeName
-	}
-	return names
+	return out, nil
 }
 
 // selectSitesInteractive prints a numbered site table to stderr and
-// prompts the user to choose a subset (or "all"). Returns every listed
-// site name when the user selects "all" or leaves the prompt blank
-// runExport (in arubacentral.go) collects and writes one document per
-// site regardless of how many were selected, so "all" must resolve to
-// an explicit name list like any other multi-site selection rather than
-// an empty/unfiltered marker.
-func selectSitesInteractive(sites []Site) ([]string, error) {
-	fmt.Fprintf(os.Stderr, "\nSites in this Aruba Central account:\n\n")
-
-	maxName := len("Site name")
+// reads the selection from in. Blank input or "all" flag selects every
+// site.
+func selectSitesInteractive(sites []Site, in io.Reader) ([]SiteRef, error) {
+	refs := allSiteRefs(sites)
+	if len(refs) == 0 {
+		return nil, fmt.Errorf("the account has no sites with a site ID")
+	}
+	counts := map[string]int{}
 	for _, s := range sites {
-		if len(s.ScopeName) > maxName {
-			maxName = len(s.ScopeName)
+		if s.DeviceCount != nil {
+			counts[siteNativeID(s)] = *s.DeviceCount
 		}
 	}
-
-	noW := 4
-	fmt.Fprintf(os.Stderr, "%-*s  %-*s  %s\n", noW, "No", maxName, "Site name", "Devices")
-	fmt.Fprintf(os.Stderr, "%-*s  %-*s  %s\n", noW, strings.Repeat("-", noW), maxName, strings.Repeat("-", maxName), strings.Repeat("-", 7))
-	for i, s := range sites {
-		fmt.Fprintf(os.Stderr, "%-*d  %-*s  %d\n", noW, i+1, maxName, s.ScopeName, s.DeviceCount)
+	fmt.Fprintf(os.Stderr, "\nSites in this Aruba Central account:\n\n")
+	maxName := len("Site name")
+	for _, r := range refs {
+		maxName = max(maxName, len(r.Name))
 	}
-
+	fmt.Fprintf(os.Stderr, "%-4s  %-*s  %s\n", "No", maxName, "Site name", "Devices")
+	fmt.Fprintf(os.Stderr, "%-4s  %-*s  %s\n", "----", maxName, strings.Repeat("-", maxName), "-------")
+	for i, r := range refs {
+		fmt.Fprintf(os.Stderr, "%-4d  %-*s  %d\n", i+1, maxName, r.Name, counts[r.ID])
+	}
 	fmt.Fprintf(os.Stderr, "\nSelect sites (e.g. 1,3,5 or 1-4 or 'all'; Enter for all): ")
-
-	reader := bufio.NewReader(os.Stdin)
-	input, err := reader.ReadString('\n')
-	if err != nil {
+	input, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && (err != io.EOF || input == "") {
 		return nil, fmt.Errorf("reading site selection: %w", err)
 	}
 	input = strings.TrimSpace(input)
-
 	if input == "" || strings.EqualFold(input, "all") {
-		return allSiteNames(sites), nil
+		return refs, nil
 	}
-
-	indices, err := parseSiteSelection(input, len(sites))
+	indices, err := parseSiteSelection(input, len(refs))
 	if err != nil {
 		return nil, err
 	}
-
-	names := make([]string, len(indices))
+	out := make([]SiteRef, len(indices))
 	for i, idx := range indices {
-		names[i] = sites[idx].ScopeName
+		out[i] = refs[idx]
 	}
-	return names, nil
+	return out, nil
 }
 
 // parseSiteSelection parses an interactive selection string into
 // 0-based indices. Supports "all", individual numbers "1,3,5", ranges
-// "30-55", and combinations "1,3,30-55".
+// "30-55" and combinations "1,3,30-55".
 func parseSiteSelection(input string, count int) ([]int, error) {
 	if strings.EqualFold(strings.TrimSpace(input), "all") {
 		indices := make([]int, count)
@@ -149,16 +151,19 @@ func parseSiteSelection(input string, count int) ([]int, error) {
 		}
 		return indices, nil
 	}
-
 	seen := map[int]bool{}
 	var indices []int
-
+	add := func(n int) {
+		if !seen[n-1] {
+			seen[n-1] = true
+			indices = append(indices, n-1)
+		}
+	}
 	for p := range strings.SplitSeq(input, ",") {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
 		}
-
 		if lo, hi, ok := strings.Cut(p, "-"); ok {
 			loNum, errLo := strconv.Atoi(strings.TrimSpace(lo))
 			hiNum, errHi := strconv.Atoi(strings.TrimSpace(hi))
@@ -169,24 +174,16 @@ func parseSiteSelection(input string, count int) ([]int, error) {
 				return nil, fmt.Errorf("invalid range %q: start must be <= end", p)
 			}
 			for n := loNum; n <= hiNum; n++ {
-				if !seen[n-1] {
-					seen[n-1] = true
-					indices = append(indices, n-1)
-				}
+				add(n)
 			}
 			continue
 		}
-
 		num, err := strconv.Atoi(p)
 		if err != nil || num < 1 || num > count {
 			return nil, fmt.Errorf("invalid selection %q: enter numbers between 1 and %d", p, count)
 		}
-		if !seen[num-1] {
-			seen[num-1] = true
-			indices = append(indices, num-1)
-		}
+		add(num)
 	}
-
 	if len(indices) == 0 {
 		return nil, fmt.Errorf("no sites selected")
 	}

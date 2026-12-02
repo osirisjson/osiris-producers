@@ -1,23 +1,51 @@
-// transform.go - Shared utilities for the
+// transform.go - Shared mapping utilities for the
 // HPE Aruba Networking Central OSIRIS JSON producer.
-// All functions are stateless: no I/O, just data transformation.
 //
 // Domain-specific transforms are organized in dedicated files:
-//   transform_sites.go    - Site, DeviceGroup
-//   transform_switches.go - Switch, SwitchInterface, SwitchVLAN,
-// 							 SwitchLAG, SwitchStack, SwitchVSX
-//   transform_networks.go - AccessPoint, Radio, BSSID, WLAN, Swarm
-//   transform_topology.go - Gateway, GatewayUplink/VLAN/Port,
-// 							 LLDP/CDP-like neighbor connections
-//   transform_clients.go  - unified wired/wireless Client
+//
+//	transform_sites.go    - Site, site group, device group
+//	transform_switches.go - Switch, interface, VLAN, LAG, stack, VSX
+//	transform_networks.go - Access point, AP port and tunnel, radio,
+//	                        BSSID, WLAN, swarm
+//	transform_topology.go - Gateway, gateway port, VLAN and uplink;
+//	                        neighbor link resolution
+//	transform_clients.go  - Unified wired/wireless client
+//	transform_devices.go  - Config-health enrichment
+//
+// Identity contract (stable across renames, site moves and response
+// order; never derived from display names, positions or time):
+//
+//	device     hpe.arubacentral::[<source>/]<serial>
+//	interface  hpe.arubacentral::[<source>/]<owner serial>/interface/<name>
+//	AP port    hpe.arubacentral::[<source>/]<serial>/port/<name>
+//	gw port    hpe.arubacentral::[<source>/]<serial>/port/<name>
+//	uplink     hpe.arubacentral::[<source>/]<serial>/uplink/<name>
+//	radio      hpe.arubacentral::[<source>/]<serial>/radio/<number>
+//	BSSID      hpe.arubacentral::[<source>/]bssid/<normalized MAC>
+//	WLAN       hpe.arubacentral::[<source>/]wlan/<native WLAN id>
+//	           (wlan-name/<WLAN name> only when the account WLAN list is
+//	           unavailable)
+//	site       hpe.arubacentral::[<source>/]site/<site ID>
+//	client     hpe.arubacentral::[<source>/]client/<normalized MAC>
+//	tunnel end hpe.arubacentral::[<source>/]tunnel-endpoint/<MAC|IP|name>
+//
+// <source> is the optional --source-id; every segment is escaped for
+// the canonical-key reserved characters and the free-form segment is
+// always last, so no value can forge another ID. Group IDs carry
+// the source ID as an SDK scope field and never depend on membership;
+// connection IDs are derived from their endpoint IDs.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
 
 import (
+	"cmp"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,107 +53,118 @@ import (
 )
 
 const (
-	// providerName is the OSIRIS provider.name for every resource this
-	// producer emits, dot-namespaced under "hpe." so Aruba Central,
-	// Apstra or Juniper Mist - unrelated product lines that
-	// happen to share an "hpe" CLI vendor namespace stay
-	// distinguishable as separate providers if you run more than one
-	// HPE producer in your environment.
+	// providerName is the OSIRIS provider.name of every resource this
+	// producer emits: the product within the HPE namespace, so Aruba
+	// Central stays distinguishable from other future developed
+	// OSIRIS JSON HPE product producers.
 	providerName = "hpe.arubacentral"
 
-	// providerSource is the OSIRIS provider.source for every resource
-	// this producer emits: a short identifier of the data source
-	// path/method (OSIRIS JSON spec section 4.3.4), not the vendor
-	// itself (that's providerName) which collection API surface
-	// produced the data. "aruba-new-central-api" names the New Central
-	// API specifically (https://developer.arubanetworks.com/new-central-config/reference),
-	// as distinct from the older Aruba Central Classic API the two are
-	// architecturally different surfaces this producer not talk to.
+	// providerSource is the OSIRIS provider.source of every resource:
+	// the New Central API surface this producer collects from.
 	providerSource = "aruba-new-central-api"
 
-	// extensionNamespace is the osiris.* extension key used for
-	// lossless, audit-only passthrough of raw API fields not otherwise
-	// modelled. Dot-namespaced under "hpe." to match providerName.
+	// extensionNamespace is the extension key for optional,
+	// producer-specific detail (raw items, config-health issues and
+	// the collection summary).
 	extensionNamespace = "osiris.hpe.arubacentral"
 )
 
-// resourceID builds a deterministic OSIRIS resource ID from a stable
-// Aruba Central native identifier (a device serial number, or a
-// composite key for sub-resources that are not globally unique on their
-// own, e.g. "SERIAL/vlan/10"). Prefixed to match providerName so a
-// resource's ID and its provider.name agree on which provider came from.
-func resourceID(nativeID string) string {
-	return providerName + "::" + nativeID
+// mapper holds the per-run mapping settings shared by every transform.
+type mapper struct {
+	sourceID string
+	purpose  string
+	raw      bool
 }
 
-// provider builds a Provider for an Aruba Central resource.
-func provider(nativeID, model, firmwareVersion, siteName string) sdk.Provider {
-	return sdk.Provider{
-		Name:     providerName,
-		NativeID: nativeID,
-		Type:     model,
-		Version:  firmwareVersion,
-		Site:     siteName,
-		Source:   providerSource,
+func (m *mapper) audit() bool { return m.purpose == "audit" }
+
+// id builds a resource ID from its identity segments (see the file
+// comment), each percent-escaped.
+func (m *mapper) id(segments ...string) string {
+	var b strings.Builder
+	b.WriteString(providerName)
+	b.WriteString("::")
+	if m.sourceID != "" {
+		b.WriteString(sdk.EncodeComponent(m.sourceID))
+		b.WriteByte('/')
 	}
+	for i, s := range segments {
+		if i > 0 {
+			b.WriteByte('/')
+		}
+		b.WriteString(sdk.EncodeComponent(s))
+	}
+	return b.String()
 }
 
-// mapDeviceStatus translate the Aruba Central device "status" field
-// ("Up", "Down", "Offline", etc., observed case-insensitively) to an
-// OSIRIS JSON status enum value.
+// deviceID is the resource ID of a managed or observed device.
+func (m *mapper) deviceID(serial string) string { return m.id(serial) }
+
+// groupID builds a group ID scoped to the source.
+func (m *mapper) groupID(groupType, boundary string) string {
+	in := sdk.GroupIDInput{Type: groupType, BoundaryToken: boundary}
+	if m.sourceID != "" {
+		in.ScopeFields = map[string]string{"source": m.sourceID}
+	}
+	return sdk.GroupID(in)
+}
+
+// provider builds the provider of a resource with its own native ID.
+func (m *mapper) provider(nativeID string) sdk.Provider {
+	return sdk.Provider{Name: providerName, NativeID: nativeID, Source: providerSource, System: m.sourceID}
+}
+
+// deviceProvider builds the provider of a managed device: native type
+// as reported by Central, hardware model and firmware.
+func (m *mapper) deviceProvider(serial, nativeType, model, firmware, siteName string) sdk.Provider {
+	p := m.provider(serial)
+	p.Type = nativeType
+	p.Model = model
+	p.Version = firmware
+	p.Site = siteName
+	return p
+}
+
+// mapDeviceStatus translates an Aruba Central status value (observed
+// case-insensitively) to an OSIRIS JSON status. Anything not recognized
+// is "unknown": absence of evidence is never "active".
 func mapDeviceStatus(status string) string {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "up", "online", "connected", "active":
 		return "active"
-	case "down", "offline", "disconnected":
+	case "down", "offline", "disconnected", "inactive":
 		return "inactive"
-	case "degraded", "fair", "poor":
-		return "degraded"
-	case "":
-		return "unknown"
 	default:
 		return "unknown"
 	}
 }
 
-// mapHealthStatus translate a hardware-category health string
-// ("Good"/"Fair"/"Poor") to an OSIRIS JSON status enum value.
+// mapHealthStatus translates a health grade (Good/Fair/Poor) to an
+// OSIRIS JSON status. A health grade only says how well something
+// works, so it never yields "inactive".
 func mapHealthStatus(health string) string {
 	switch strings.ToLower(strings.TrimSpace(health)) {
 	case "good", "up":
 		return "active"
-	case "fair":
-		return "degraded"
-	case "poor", "down", "critical":
-		return "degraded"
-	case "":
-		return "unknown"
-	default:
-		return "unknown"
-	}
-}
-
-// mapConfigStatus translate a config-health "configStatus" value
-// ("Up-to-date", "Out-of-sync", etc.) to an OSIRIS status enum value,
-// used as a compliance/drift signal per the producer's drift-detection.
-func mapConfigStatus(status string) string {
-	lower := strings.ToLower(strings.TrimSpace(status))
-	switch {
-	case lower == "":
-		return ""
-	case strings.Contains(lower, "up-to-date") || strings.Contains(lower, "success"):
-		return "active"
-	case strings.Contains(lower, "fail") || strings.Contains(lower, "error"):
-		return "degraded"
-	case strings.Contains(lower, "sync") && strings.Contains(lower, "out"):
+	case "fair", "poor", "critical":
 		return "degraded"
 	default:
 		return "unknown"
 	}
 }
 
-// epochMillisToRFC3339 translate a Unix epoch-milliseconds timestamp to
-// RFC3339 UTC. Returns "" for a zero/negative value.
+// degrade lowers an active status to degraded. Any other status is
+// kept: an inactive or unknown element never becomes degraded (which
+// would read as "operating") because of a health or compliance signal.
+func degrade(status string) string {
+	if status == "active" {
+		return "degraded"
+	}
+	return status
+}
+
+// epochMillisToRFC3339 converts a Unix epoch-milliseconds timestamp to
+// RFC3339 UTC. Returns "" for a zero or negative value.
 func epochMillisToRFC3339(ms int64) string {
 	if ms <= 0 {
 		return ""
@@ -140,54 +179,173 @@ func setIfNotEmpty(props map[string]any, key, value string) {
 	}
 }
 
-// setIfPositive assigns props[key] = value when value > 0.
-func setIfPositive[T int | int64 | float64](props map[string]any, key string, value T) {
-	if value > 0 {
-		props[key] = value
+// setIfPresent assigns props[key] = *value when the source supplied the
+// field, including a zero value.
+func setIfPresent[T int | int64 | float64](props map[string]any, key string, value *T) {
+	if value != nil {
+		props[key] = *value
 	}
 }
 
-// indexResources builds a resourceID -> slice-index map so callers can
-// mutate a resource in place (e.g. enrichment passes) after the initial
-// transform, without rebuilding the slice.
-func indexResources(resources []sdk.Resource) map[string]int {
-	idx := make(map[string]int, len(resources))
-	for i, r := range resources {
-		idx[r.ID] = i
+// vlanNumber parses a VLAN identifier ("10", " 10 ") to its integer;
+// ok is false when it is not a valid 802.1Q VLAN ID (1-4094).
+func vlanNumber(s string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 1 || n > 4094 {
+		return 0, false
 	}
-	return idx
+	return n, true
 }
 
-// dedupeConnections drops connections whose ID has already been seen.
-// Connections derived from device-to-device adjacency
-// (e.g. neighbor links) are naturally reported from both endpoints and
-// produce the same deterministic bidirectional ID twice; the document
-// builder rejects duplicate IDs outright, so
-// callers must dedupe before Build().
-func dedupeConnections(conns []sdk.Connection) []sdk.Connection {
-	seen := make(map[string]bool, len(conns))
-	out := make([]sdk.Connection, 0, len(conns))
-	for _, c := range conns {
-		if seen[c.ID] {
-			continue
+// firstNonEmpty returns the first non-empty argument, or "".
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
 		}
-		seen[c.ID] = true
-		out = append(out, c)
+	}
+	return ""
+}
+
+// containsConnection builds the deterministic "contains" connection
+// from parent to child.
+func containsConnection(parentID, childID, name string) sdk.Connection {
+	key := sdk.ConnectionCanonicalKey(sdk.ConnectionIDInput{Type: "contains", Direction: "forward", Source: parentID, Target: childID})
+	conn, err := sdk.NewConnection(sdk.BuildConnectionID(key, 16), "contains", parentID, childID)
+	if err != nil {
+		return sdk.Connection{}
+	}
+	conn.Name = name
+	_ = conn.SetDirection("forward")
+	return conn
+}
+
+// setExtension merges one key into a resource's namespaced extension
+// map, preserving keys already set by other enrichment steps.
+func setExtension(r *sdk.Resource, key string, value any) {
+	if r.Extensions == nil {
+		r.Extensions = map[string]any{}
+	}
+	ext, _ := r.Extensions[extensionNamespace].(map[string]any)
+	merged := make(map[string]any, len(ext)+1)
+	maps.Copy(merged, ext)
+	merged[key] = value
+	r.Extensions[extensionNamespace] = merged
+}
+
+// setGroupExtension is setExtension for a group.
+func setGroupExtension(g *sdk.Group, key string, value any) {
+	if g.Extensions == nil {
+		g.Extensions = map[string]any{}
+	}
+	ext, _ := g.Extensions[extensionNamespace].(map[string]any)
+	merged := make(map[string]any, len(ext)+1)
+	maps.Copy(merged, ext)
+	merged[key] = value
+	g.Extensions[extensionNamespace] = merged
+}
+
+// graph accumulates the resources, connections and groups of one site
+// document. Resources and groups are keyed by ID; adding an ID twice
+// keeps the record with the higher precedence (managed inventory over
+// observed placeholder) and merges nothing silently: conflicting
+// records of equal precedence keep the first and count a conflict.
+// Connections with the same ID describe the same relationship and are
+// kept once.
+type graph struct {
+	resources   map[string]sdk.Resource
+	precedence  map[string]int
+	connections map[string]sdk.Connection
+	groups      map[string]sdk.Group
+	conflicts   int
+}
+
+// Resource precedence: a managed inventory record beats a record
+// derived from another device's observation.
+const (
+	precObserved = 1
+	precManaged  = 2
+)
+
+func newGraph() *graph {
+	return &graph{
+		resources:   map[string]sdk.Resource{},
+		precedence:  map[string]int{},
+		connections: map[string]sdk.Connection{},
+		groups:      map[string]sdk.Group{},
+	}
+}
+
+func (g *graph) has(id string) bool { _, ok := g.resources[id]; return ok }
+
+// addResource adds r with precedence prec.
+func (g *graph) addResource(r sdk.Resource, prec int) {
+	if r.ID == "" {
+		return
+	}
+	old, ok := g.precedence[r.ID]
+	switch {
+	case !ok || prec > old:
+		g.resources[r.ID] = r
+		g.precedence[r.ID] = prec
+	case prec == old && prec == precManaged:
+		g.conflicts++
+	}
+}
+
+// addConnection adds c unless a connection with its ID exists. A
+// connection whose endpoints are missing or equal is dropped.
+func (g *graph) addConnection(c sdk.Connection) bool {
+	if c.ID == "" || c.Source == c.Target || !g.has(c.Source) || !g.has(c.Target) {
+		return false
+	}
+	if _, ok := g.connections[c.ID]; !ok {
+		g.connections[c.ID] = c
+	}
+	return true
+}
+
+// addGroup adds grp, merging members into an existing group of the
+// same ID.
+func (g *graph) addGroup(grp sdk.Group) {
+	if grp.ID == "" {
+		return
+	}
+	if old, ok := g.groups[grp.ID]; ok {
+		old.AddMembers(grp.Members...)
+		g.groups[grp.ID] = old
+		return
+	}
+	g.groups[grp.ID] = grp
+}
+
+// sortedResources returns the resources ordered by ID.
+func (g *graph) sortedResources() []sdk.Resource {
+	return sortedValues(g.resources, func(r sdk.Resource) string { return r.ID })
+}
+
+func (g *graph) sortedConnections() []sdk.Connection {
+	return sortedValues(g.connections, func(c sdk.Connection) string { return c.ID })
+}
+
+// sortedGroups returns the groups ordered by ID, keeping only members
+// that resolve to a resource in the document.
+func (g *graph) sortedGroups() []sdk.Group {
+	out := sortedValues(g.groups, func(x sdk.Group) string { return x.ID })
+	for i := range out {
+		var kept []string
+		for _, m := range out[i].Members {
+			if g.has(m) {
+				kept = append(kept, m)
+			}
+		}
+		out[i].Members = kept
 	}
 	return out
 }
 
-// dedupeResources drops resources whose ID has already been seen
-// (e.g. the same neighbor stub reported by multiple local devices).
-func dedupeResources(resources []sdk.Resource) []sdk.Resource {
-	seen := make(map[string]bool, len(resources))
-	out := make([]sdk.Resource, 0, len(resources))
-	for _, r := range resources {
-		if seen[r.ID] {
-			continue
-		}
-		seen[r.ID] = true
-		out = append(out, r)
-	}
+func sortedValues[T any](m map[string]T, key func(T) string) []T {
+	out := slices.Collect(maps.Values(m))
+	slices.SortFunc(out, func(a, b T) int { return cmp.Compare(key(a), key(b)) })
 	return out
 }

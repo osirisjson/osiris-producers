@@ -2,63 +2,74 @@
 // HPE Aruba Networking Central OSIRIS JSON producer.
 //
 // Aruba Central is a multi-tenant SaaS network management platform:
-// one OAuth2 credential pair authenticates against one customer account
-// which may contain many sites.
-// For every run, one site or many, writes one OSIRIS JSON document per
-// site so document scope always matches a single Aruba Central site.
+// one credential authenticates against one customer account, which
+// may contain many sites. Every run writes one OSIRIS JSON document
+// per selected site, so a document's scope always matches exactly one
+// Aruba Central site.
 //
-// Output hierarchy (see OutputPath below), one document per site
-// regardless of how many sites were collected:
+// Output layout (see OutputPath below), flat:
 //
 //	<output-dir>/
-//	  <site-name>/
-//	    hpe-arubacentral-<timestamp>-<site-name>.json
+//	  hpe-arubacentral-<timestamp>-<site-slug>.json
 //
 // <output-dir> defaults to defaultOutputDir when --output is not given.
-// Using a fixed, non-timestamped name allows re-running from the same
-// working directory (or declaring it with -o or --output) to naturally
-// reuse it. Since os.MkdirAll is a no-op if a directory already exists,
-// a second run simply adds each site's new timestamped file alongside
-// the previous ones in the subdirectory, rather than scattering a new
-// dated directory per run. Running against a fresh working directory
-// (or an explicit --output that does not yet exist) builds the whole
-// hierarchy from scratch.
+// Re-running against the same directory adds the new timestamped files
+// next to the previous ones; an existing file is never overwritten.
+// The directory is created 0700 and files 0600.
 //
 // OSIRIS JSON Producer for HPE Aruba Networking Central introduction:
-// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central
+// [OSIRIS-JSON-HPE-ARUBA-NETWORKING]: https://docs.osirisjson.org/osiris-producers/network/hpe
 // [OSIRIS-JSON-SPEC]: https://osirisjson.org/en/specification
 
 package arubacentral
 
 import (
 	"fmt"
+	"net/url"
 	"path/filepath"
+	"regexp"
+	"strings"
 )
 
 // defaultOutputDir is the --output value used when the flag is omitted.
 const defaultOutputDir = "osirisjson-hpe-arubacentral"
 
-// OutputPath returns the hierarchical output for one site's document:
-// <output-dir>/<site-name>/hpe-arubacentral-<timestamp>-<site-name>.json
-//
-// collection model: one directory per site instead of per tenant, with
-// the timestamp folded into the filename instead of an intermediate
-// directory segment, matching this producer's existing filename
-// convention. siteName == "" is the unfiltered-collection fallback
-// (runExport in arubacentral.go) and maps to the "all-sites" segment.
-func OutputPath(outputDir, timestamp, siteName string) string {
-	segment := sanitizeFilenameSegment(siteName)
-	if segment == "" {
-		segment = "all-sites"
-	}
-	filename := fmt.Sprintf("hpe-arubacentral-%s-%s.json", timestamp, segment)
-	return filepath.Join(outputDir, segment, filename)
+// OutputPath returns the path of one site's document:
+// <output-dir>/hpe-arubacentral-<timestamp>-<slug>.json. slug must come
+// from siteSlug.
+func OutputPath(outputDir, timestamp, slug string) string {
+	return filepath.Join(outputDir, fmt.Sprintf("hpe-arubacentral-%s-%s.json", timestamp, slug))
 }
 
-// clusterBaseURLs maps the Aruba Central cluster short code (as shown
-// in the Central UI under Global Menu -> API Gateway)
-// to its API Gateway Base URL.
-// Source: Aruba Central API Gateway documentation, "Base URLs" table.
+// siteSlug returns a filesystem-safe filename segment for
+// a site: the display name with unsafe characters replaced, or the
+// native site ID when the name is empty or reduces to dots, so a label
+// can never form a "." or ".." path segment.
+func siteSlug(name, siteID string) string {
+	s := sanitizeFilenameSegment(strings.TrimSpace(name))
+	if strings.Trim(s, ".-") == "" {
+		s = sanitizeFilenameSegment(siteID)
+	}
+	if strings.Trim(s, ".-") == "" {
+		s = "site"
+	}
+	return s
+}
+
+// sanitizeFilenameSegment replaces every character outside a portable
+// set (letters, digits, '.', '_', '-') with '-'.
+func sanitizeFilenameSegment(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			return r
+		}
+		return '-'
+	}, s)
+}
+
+// clusterBaseURLs maps the Aruba Central cluster short code to its New
+// Central API base URL (published region table).
 var clusterBaseURLs = map[string]string{
 	"eu":            "https://de1.api.central.arubanetworks.com",
 	"eucentral2":    "https://de2.api.central.arubanetworks.com",
@@ -78,74 +89,85 @@ var clusterBaseURLs = map[string]string{
 	"internal":      "https://internal.api.central.arubanetworks.com",
 }
 
-// ClusterBaseURL resolves a cluster short code to its API Gateway base
-// URL. Returns "" and ok=false when the cluster code is not recognized.
+// ClusterBaseURL resolves a cluster short code to its API base URL.
+// Returns "" and ok=false when the code is not recognized.
 func ClusterBaseURL(cluster string) (string, bool) {
-	url, ok := clusterBaseURLs[cluster]
-	return url, ok
+	u, ok := clusterBaseURLs[cluster]
+	return u, ok
 }
 
-// Credentials carries the OAuth2 client and token material needed to
-// authenticate against the Aruba Central API Gateway. Two distinct
-// credential shapes are supported:
-//
-//  1. Classic API Gateway application: Central issues access tokens
-//     (short-lived) and refresh tokens (single-use, rotating) from an
-//     "API Gateway" application (client_id/client_secret) created in
-//     the Central UI. This producer never performs the interactive
-//     authorization-code login itself: the user creates the app
-//     performs the one-time browser authorization out of band, then
-//     supplies the resulting token pair here. On a 401 or expired
-//     access token, the client exchanges the refresh token for a new
-//     access token (grant_type=refresh_token) and, since Central
-//     rotates refresh tokens, persists the new pair back to TokenFile
-//     when one was supplied.
-//  2. GreenLake Personal API client (personal_api.go): a self-service
-//     client_id/client_secret pair generated under user Workspace
-//     https://common.cloud.hpe.com/manage-account/api, useful when no
-//     IT administrator has provisioned an API Gateway application.
-//     There is no pre-issued access/refresh token pair: an access
-//     token is minted (and re-minted on 401, in place of a
-//     refresh_token exchange) via grant_type=client_credentials
-//     against HPE GreenLake's SSO token endpoint. This mode is used
-//     automatically whenever client_id and client_secret are both
-//     present and refresh_token is not.
-type Credentials struct {
-	ClientID     string
-	ClientSecret string
-	AccessToken  string
-	RefreshToken string
-
-	// TokenFile, when set, is the JSON file the token pair was loaded
-	// from and is rewritten to after a successful refresh so subsequent
-	// runs reuse the rotated refresh token instead of failing.
-	TokenFile string
+// validateBaseURL accepts only an https origin (scheme and host, no
+// user information, path, query or fragment), so a bearer token is
+// never sent in clear text or to a URL carrying embedded credentials.
+func validateBaseURL(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(raw), "/"))
+	if err != nil {
+		return "", fmt.Errorf("invalid --base-url")
+	}
+	switch {
+	case u.Scheme != "https":
+		return "", fmt.Errorf("invalid --base-url: the scheme must be https")
+	case u.Host == "" || u.Hostname() == "":
+		return "", fmt.Errorf("invalid --base-url: a host is required")
+	case u.User != nil:
+		return "", fmt.Errorf("invalid --base-url: user information is not allowed")
+	case u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "":
+		return "", fmt.Errorf("invalid --base-url: only scheme and host are allowed")
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
-// Config carries runtime settings resolved from CLI flags and env.
+// sourceIDPattern is the accepted shape of --source-id.
+var sourceIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
+
+// validateSourceID checks an optional source identifier.
+func validateSourceID(id string) error {
+	if id == "" || sourceIDPattern.MatchString(id) {
+		return nil
+	}
+	return fmt.Errorf("invalid --source-id %q: use 1-63 lowercase letters, digits, '.', '_' or '-', starting with a letter or digit", id)
+}
+
+// Config carries runtime settings resolved from CLI flags, environment
+// and the token file.
 type Config struct {
-	BaseURL     string
-	Credentials Credentials
+	BaseURL string
 
 	// Cluster is the resolved cluster short code (e.g. "eucentral3"),
-	// from --cluster or auto-detection.
-	// Recorded in metadata.scope.clusters (see arubacentral.go)
-	// document-wide context for which API Gateway deployment this
-	// export came from, per OSIRIS JSON spec chapter 4.3.6.
+	// from --cluster or auto-detection; empty with --base-url.
 	Cluster string
 
-	// Sites filters collection to the named sites
-	// (site-scope "name" field).
-	// Empty means collect every site reachable by the credential.
-	Sites []string
+	// Auth is the resolved authentication input (auth.go).
+	Auth authSettings
+
+	// SourceID is the optional, non-secret identifier of the Aruba
+	// Central instance this run collects from. When set it qualifies
+	// every resource, connection and group ID, so documents from
+	// different accounts can never share an identifier and it is
+	// recorded as provider.system. It is never derived from
+	// credentials, URLs or names.
+	SourceID string
+
+	// Sites are the selected sites, resolved to native site IDs.
+	Sites []SiteRef
 
 	OutputDir       string
-	SafeFailureMode string // "fail-closed" | "log-and-redact" | "off".
+	SafeFailureMode string // "fail-closed" | "log-and-redact".
 
-	// Purpose is the OSIRIS JSON spec chapter 13.1.3 output grade.
+	// Purpose is the OSIRIS JSON spec v1.0 chapter 13.1.3 output grade.
 	Purpose string
 
-	// when true and --purpose audit, attach the full API response body
-	// useful for dev.
+	// IncludeRawBody attaches redacted raw API items under the
+	// extension namespace (audit purpose only).
 	IncludeRawBody bool
+
+	// RequireComplete makes a partial site collection a failed run.
+	RequireComplete bool
+}
+
+// SiteRef is one selected site: its native site ID (scopeId) and its
+// display name.
+type SiteRef struct {
+	ID   string
+	Name string
 }

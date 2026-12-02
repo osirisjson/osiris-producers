@@ -36,6 +36,7 @@ import (
 	"runtime/debug"
 
 	"go.osirisjson.org/producers/osiris/network/hpe"
+	"go.osirisjson.org/producers/osiris/network/hpe/arubacentral"
 )
 
 // version is set at build time via -ldflags.
@@ -64,6 +65,9 @@ func main() {
 
 	if err := hpe.Run(args); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		if arubacentral.IsUsageError(err) {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 }
