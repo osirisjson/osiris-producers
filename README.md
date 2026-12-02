@@ -80,7 +80,7 @@ osirisjson-producer cisco apic -h sandboxapicdc.cisco.com --insecure --purpose a
 | **Ciena SAOS** | Network | Planned |
 | **Cisco (APIC, NX-OS, IOS-XE, Catalyst SD-WAN Manager)** | Network | [Available](https://docs.osirisjson.org/osiris-producers/network/cisco) |
 | **F5 BIG-IP** | Network | Planned |
-| **HPE Aruba Networking Central** | Network | [Available](https://docs.osirisjson.org/osiris-producers/network/hpe-aruba-networking-central) |
+| **HPE Aruba Networking Central** | Network | [Available](https://docs.osirisjson.org/osiris-producers/network/hpe) |
 | **HPE Aruba AOS** | Network | Planned |
 | **MikroTik RouterOS** | Network | Planned |
 | **Teltonika RUTOS** | Network | Planned |
