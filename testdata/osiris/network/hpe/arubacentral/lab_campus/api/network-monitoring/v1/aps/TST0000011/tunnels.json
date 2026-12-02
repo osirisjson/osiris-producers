@@ -1,0 +1,27 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "active": true,
+      "destinationIpAddress": "192.0.2.21",
+      "destinationMacAddress": "00:00:5E:00:53:21",
+      "destinationName": "LAB-GW21",
+      "encapsulationType": "GRE",
+      "status": "Up",
+      "tunnelId": "t-1",
+      "tunnelName": "LAB-TUNNEL-1"
+    },
+    {
+      "destinationIpAddress": "198.51.100.7",
+      "status": "Down",
+      "tunnelId": "t-2",
+      "tunnelName": ""
+    },
+    {
+      "destinationIpAddress": "198.51.100.7",
+      "status": "Down",
+      "tunnelId": "t-3"
+    }
+  ],
+  "next": null
+}

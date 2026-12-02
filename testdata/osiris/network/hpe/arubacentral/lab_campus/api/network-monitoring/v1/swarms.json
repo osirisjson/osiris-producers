@@ -1,0 +1,18 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "clusterId": "CL1",
+      "clusterName": "LAB-SWARM-CL1",
+      "conductorSerialNumber": "TST0000011",
+      "siteId": "1001"
+    },
+    {
+      "clusterId": "CL3",
+      "clusterName": "LAB-SWARM-CL3",
+      "conductorSerialNumber": "TST0000031",
+      "siteId": "1002"
+    }
+  ],
+  "next": null
+}

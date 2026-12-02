@@ -1,0 +1,22 @@
+{
+  "id": "TSTSTACK01",
+  "members": [
+    {
+      "serialNumber": "TST0000001",
+      "stackMemberId": 1,
+      "switchRole": "Conductor"
+    },
+    {
+      "serialNumber": "TST0000002",
+      "stackMemberId": 2,
+      "switchRole": "Member"
+    },
+    {
+      "serialNumber": "TST0000003",
+      "stackMemberId": 3,
+      "switchRole": "Standby"
+    }
+  ],
+  "stackType": "VSF",
+  "topology": "Chain"
+}

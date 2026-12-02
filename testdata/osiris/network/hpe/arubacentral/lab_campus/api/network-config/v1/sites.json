@@ -1,0 +1,34 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "address": "Via Example 1",
+      "city": "MXP",
+      "country": "IT",
+      "deviceCount": 9,
+      "id": "s-1001",
+      "latitude": 45.5433411,
+      "longitude": 10.2241237,
+      "scopeId": "1001",
+      "scopeName": "MXP",
+      "timezone": {
+        "rawOffset": 3600000,
+        "timezoneId": "Europe/Rome",
+        "timezoneName": "Central European Time"
+      }
+    },
+    {
+      "deviceCount": 1,
+      "id": "s-1002",
+      "scopeId": "1002",
+      "scopeName": "BRANCH-00"
+    },
+    {
+      "deviceCount": 0,
+      "id": "s-1003",
+      "scopeId": "1003",
+      "scopeName": "OFFICE-00"
+    }
+  ],
+  "total": 3
+}

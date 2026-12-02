@@ -1,0 +1,9 @@
+[
+  {
+    "health": "Good",
+    "localPort": "eth0",
+    "serial": "TST0000001",
+    "toPort": "1/1/1",
+    "type": "Switch"
+  }
+]

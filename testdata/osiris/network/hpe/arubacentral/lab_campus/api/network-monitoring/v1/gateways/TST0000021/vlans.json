@@ -1,0 +1,18 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "interfaces": "GE0/0/0, GE0/0/9",
+      "ipv4": "192.0.2.1",
+      "ipv4MaskAddr": "255.255.255.0",
+      "name": "LAB-USERS",
+      "status": "Up",
+      "vlanId": 10
+    },
+    {
+      "name": "invalid",
+      "vlanId": 0
+    }
+  ],
+  "next": null
+}

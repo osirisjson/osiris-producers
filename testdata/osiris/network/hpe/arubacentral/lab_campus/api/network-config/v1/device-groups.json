@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "deviceCount": 3,
+      "id": "LAB-GROUP-AP",
+      "scopeId": "2001",
+      "scopeName": "LAB-GROUP-AP",
+      "type": "AP"
+    },
+    {
+      "deviceCount": 4,
+      "id": "LAB-GROUP-UNUSED",
+      "scopeId": "2002",
+      "scopeName": "LAB-GROUP-UNUSED"
+    }
+  ],
+  "total": 2
+}

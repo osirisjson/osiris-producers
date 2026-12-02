@@ -1,0 +1,132 @@
+{
+  "count": 3,
+  "items": [
+    {
+      "address": {},
+      "alerts": {
+        "groups": [],
+        "totalCount": 3
+      },
+      "clients": {
+        "count": 2,
+        "health": {
+          "groups": [
+            {
+              "name": "Good",
+              "value": 2
+            }
+          ]
+        }
+      },
+      "devices": {
+        "count": 9,
+        "health": {
+          "groups": [
+            {
+              "name": "Good",
+              "value": 7
+            },
+            {
+              "name": "Poor",
+              "value": 2
+            }
+          ]
+        }
+      },
+      "health": {
+        "groups": [
+          {
+            "name": "Good",
+            "value": 6
+          },
+          {
+            "name": "Fair",
+            "value": 2
+          },
+          {
+            "name": "Poor",
+            "value": 1
+          }
+        ]
+      },
+      "id": "1001",
+      "reasons": [],
+      "siteName": "MXP",
+      "type": "network-monitoring/sites-health"
+    },
+    {
+      "address": {},
+      "alerts": {
+        "groups": [],
+        "totalCount": 0
+      },
+      "clients": {
+        "count": 1,
+        "health": {
+          "groups": [
+            {
+              "name": "Good",
+              "value": 1
+            }
+          ]
+        }
+      },
+      "devices": {
+        "count": 2,
+        "health": {
+          "groups": [
+            {
+              "name": "Good",
+              "value": 2
+            }
+          ]
+        }
+      },
+      "health": {
+        "groups": [
+          {
+            "name": "Good",
+            "value": 1
+          }
+        ]
+      },
+      "id": "s-1002",
+      "reasons": [],
+      "siteName": "BRANCH-00",
+      "type": "network-monitoring/sites-health"
+    },
+    {
+      "address": {},
+      "alerts": {
+        "groups": [],
+        "totalCount": 0
+      },
+      "clients": {
+        "count": 0,
+        "health": {
+          "groups": []
+        }
+      },
+      "devices": {
+        "count": 0,
+        "health": {
+          "groups": []
+        }
+      },
+      "health": {
+        "groups": [
+          {
+            "name": "Poor",
+            "value": 5
+          }
+        ]
+      },
+      "id": "9999",
+      "reasons": [],
+      "siteName": "MXP",
+      "type": "network-monitoring/sites-health"
+    }
+  ],
+  "offset": 0,
+  "total": 3
+}

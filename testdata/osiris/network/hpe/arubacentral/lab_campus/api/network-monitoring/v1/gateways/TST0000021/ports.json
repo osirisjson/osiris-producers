@@ -1,0 +1,23 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "adminState": "Up",
+      "health": "Good",
+      "id": "gp-1",
+      "name": "GE0/0/0",
+      "operState": "Up",
+      "portNumber": "0/0/0",
+      "speed": "1 Gbps"
+    },
+    {
+      "adminState": "Up",
+      "health": "Poor",
+      "id": "gp-2",
+      "name": "GE0/0/1",
+      "operState": "Up",
+      "portNumber": "0/0/1"
+    }
+  ],
+  "next": null
+}

@@ -1,0 +1,22 @@
+{
+  "id": "TST0000004",
+  "neighbours": [
+    {
+      "health": "Good",
+      "localPort": "1/1/49",
+      "name": "peer",
+      "serial": "TST0000005",
+      "toPort": "1/1/49",
+      "type": "Switch"
+    },
+    {
+      "health": "Good",
+      "localPort": "1/1/50",
+      "name": "peer",
+      "serial": "TST0000005",
+      "toPort": "1/1/50",
+      "type": "Switch"
+    }
+  ],
+  "type": "SWITCH"
+}

@@ -1,0 +1,41 @@
+{
+  "count": 4,
+  "items": [
+    {
+      "band": "2.4 GHz",
+      "clientCount": 0,
+      "deviceName": "LAB-AP11",
+      "id": "r-11-0",
+      "macAddress": "00:00:5E:00:53:40",
+      "radioNumber": 0,
+      "serialNumber": "TST0000011",
+      "status": "Up"
+    },
+    {
+      "band": "5 GHz",
+      "clientCount": 2,
+      "deviceName": "LAB-AP11",
+      "id": "r-11-1",
+      "macAddress": "00:00:5E:00:53:41",
+      "radioNumber": 1,
+      "serialNumber": "TST0000011",
+      "status": "Up"
+    },
+    {
+      "band": "5 GHz",
+      "deviceName": "LAB-AP12",
+      "id": "r-12-x",
+      "serialNumber": "TST0000012",
+      "status": "Up"
+    },
+    {
+      "band": "2.4 GHz",
+      "deviceName": "TEST-AP31",
+      "id": "r-31-0",
+      "radioNumber": 0,
+      "serialNumber": "TST0000031",
+      "status": "Up"
+    }
+  ],
+  "next": null
+}

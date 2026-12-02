@@ -1,0 +1,114 @@
+{
+  "$schema": "https://osirisjson.org/schema/v1.0/osiris.schema.json",
+  "version": "1.0.0",
+  "metadata": {
+    "timestamp": "2026-01-15T10:00:00Z",
+    "generator": {
+      "name": "osirisjson-producer-hpe-arubacentral",
+      "version": "0.2.0",
+      "url": "https://docs.osirisjson.org/osiris-producers/network/hpe"
+    },
+    "scope": {
+      "description": "HPE Aruba Networking Central site \"OFFICE-00\" (site ID 1003). Collection complete. Connected clients only; configuration intent is not collected.",
+      "purpose": "audit",
+      "providers": [
+        "hpe.arubacentral"
+      ],
+      "sites": [
+        "OFFICE-00"
+      ],
+      "clusters": [
+        "eucentral3"
+      ]
+    },
+    "osiris.hpe.arubacentral": {
+      "collection": {
+        "endpoints": [
+          {
+            "endpoint": "/network-config/v1/device-groups",
+            "calls": 1,
+            "ok": 1,
+            "items": 2
+          },
+          {
+            "endpoint": "/network-config/v1/sites",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/aps",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/clients",
+            "calls": 1,
+            "ok": 1,
+            "items": 4
+          },
+          {
+            "endpoint": "/network-monitoring/v1/gateways",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/isolated-devices/{site}",
+            "calls": 1,
+            "ok": 0,
+            "absent": 1,
+            "items": 0
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-device-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 1
+          },
+          {
+            "endpoint": "/network-monitoring/v1/sites-health",
+            "calls": 1,
+            "ok": 1,
+            "items": 3
+          },
+          {
+            "endpoint": "/network-monitoring/v1/switches",
+            "calls": 1,
+            "ok": 1,
+            "items": 7
+          }
+        ],
+        "outcome": "complete",
+        "site_id": "1003"
+      }
+    }
+  },
+  "topology": {
+    "resources": [
+      {
+        "id": "hpe.arubacentral::site/1003",
+        "type": "physical.building",
+        "name": "OFFICE-00",
+        "provider": {
+          "name": "hpe.arubacentral",
+          "native_id": "1003",
+          "site": "OFFICE-00",
+          "source": "aruba-new-central-api"
+        },
+        "status": "unknown",
+        "properties": {
+          "device_count": 0
+        }
+      }
+    ],
+    "groups": [
+      {
+        "id": "group-logical.site-1003-35673fa8b33f5ded",
+        "type": "logical.site",
+        "name": "OFFICE-00"
+      }
+    ]
+  }
+}
