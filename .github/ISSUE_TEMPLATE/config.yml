@@ -11,5 +11,5 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/osirisjson/osiris-producers/blob/main/SECURITY.md
     about: >-
-      Do not open a public issue for vulnerabilities - use a private security
-      advisory or email instead, per SECURITY.md.
+      Do not open a public issue for vulnerabilities use a private
+      security advisory or email instead, per SECURITY.md.

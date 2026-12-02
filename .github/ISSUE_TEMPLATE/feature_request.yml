@@ -2,16 +2,18 @@ name: OSIRIS JSON Producer Feature request
 description: Propose a new capability for an existing OSIRIS JSON producer, the SDK, or tooling.
 title: "feat: <short summary>"
 labels: ["enhancement", "triage"]
+assignees: []
 body:
   - type: markdown
     attributes:
       value: |
-        For changes to the OSIRIS JSON specification or schema itself, open
-        an issue in [osirisjson/osiris](https://github.com/osirisjson/osiris/issues/new/choose)
-        instead this repository only covers OSIRIS JSON producer implementations.
+        For changes to the OSIRIS JSON specification or schema itself,
+        open an issue in [osirisjson/osiris](https://github.com/osirisjson/osiris/issues/new/choose)
+        instead this repository only covers OSIRIS JSON producer
+        implementations.
 
-        Adding or suggest a brand new platform/vendor? Use the "OSIRIS JSON New producer" template
-        instead of this one.
+        Adding or suggest a brand new platform/vendor?
+        Use the "OSIRIS JSON New producer" template instead of this one.
 
   - type: dropdown
     id: area
