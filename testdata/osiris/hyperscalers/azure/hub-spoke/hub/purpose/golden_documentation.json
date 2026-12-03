@@ -5,7 +5,7 @@
     "timestamp": "2026-01-01T00:00:00Z",
     "generator": {
       "name": "osirisjson-producer-azure",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "url": "https://docs.osirisjson.org/osiris-producers/hyperscalers/microsoft-azure/"
     },
     "scope": {
