@@ -50,7 +50,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-azure"
-	generatorVersion = "0.6.0"
+	generatorVersion = "0.7.0"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/hyperscalers/microsoft-azure/"
 )
 
