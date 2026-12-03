@@ -1,0 +1,380 @@
+// native_backend.go - Development-only hybrid acquisition backend for
+// the OSIRIS JSON Microsoft Azure producer 0.7.0 migration.
+//
+// While collectors move from the Azure CLI to the Azure SDK for Go one
+// slice at a time, the hybrid backend answers the az commands it knows
+// from native ARM calls ([nativeOps]) and leaves every other command to
+// the Azure CLI. This lets one run of the producer be compared, field
+// by field, with a pure Azure CLI run of the same scope, so each
+// migrated slice is proven separately. It is selected with the
+// OSIRIS_AZURE_ACQUISITION=hybrid environment variable and is removed
+// before the 0.7.0 release, which ships a native-only runtime.
+//
+// The authentication method comes from OSIRIS_AZURE_AUTH (see
+// native_auth.go). One credential is created per process and shared by
+// every subscription of a batch run.
+
+package azure
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+)
+
+// Environment variables selecting the development acquisition path.
+const (
+	envAcquisition = "OSIRIS_AZURE_ACQUISITION"
+	envAuth        = "OSIRIS_AZURE_AUTH"
+)
+
+// API versions of the migrated network slice. Each top-level list uses
+// the api-version the Azure CLI sends for the same command, so a
+// paired comparison isolates the change of transport; a version change
+// is a separate, reviewed step. The child lists (subnets, peerings,
+// BGP connections, DNS links) have not been measured against the CLI
+// yet and keep the version validated in the first paired run.
+const (
+	childNetworkAPIVersion = "2024-05-01"
+	childPrivateDNSVersion = "2024-06-01"
+)
+
+// nativeOp maps one az command to a native ARM list operation.
+type nativeOp struct {
+	// words is the az command without flags, e.g. "network nic list".
+	words string
+	// flags are the flags the az command must carry, no more, no less.
+	flags []string
+	// path returns the ARM collection path for the subscription and
+	// the flag values (already path-escaped).
+	path       func(sub string, f map[string]string) string
+	apiVersion string
+	// keep, when set, selects the items the az command returns.
+	keep func(obj map[string]any) bool
+}
+
+func subPath(collection string) func(string, map[string]string) string {
+	return func(sub string, _ map[string]string) string {
+		return "/subscriptions/" + sub + "/providers/Microsoft.Network/" + collection
+	}
+}
+
+func rgPath(collection string) func(string, map[string]string) string {
+	return func(sub string, f map[string]string) string {
+		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] + "/providers/Microsoft.Network/" + collection
+	}
+}
+
+func childPath(parentFlag, parent, child string) func(string, map[string]string) string {
+	return func(sub string, f map[string]string) string {
+		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] +
+			"/providers/Microsoft.Network/" + parent + "/" + f[parentFlag] + "/" + child
+	}
+}
+
+// nativeOps is the migrated network slice.
+var nativeOps = []nativeOp{
+	{words: "network nic list", path: subPath("networkInterfaces"), apiVersion: "2023-11-01"},
+	{words: "network nsg list", path: subPath("networkSecurityGroups"), apiVersion: "2022-01-01"},
+	{words: "network asg list", path: subPath("applicationSecurityGroups"), apiVersion: "2021-08-01"},
+	{words: "network public-ip list", path: subPath("publicIPAddresses"), apiVersion: "2025-07-01"},
+	{words: "network public-ip prefix list", path: subPath("publicIPPrefixes"), apiVersion: "2024-07-01"},
+	{words: "network lb list", path: subPath("loadBalancers"), apiVersion: "2025-07-01"},
+	{words: "network private-endpoint list", path: subPath("privateEndpoints"), apiVersion: "2025-05-01"},
+	{words: "network nat gateway list", path: subPath("natGateways"), apiVersion: "2025-07-01"},
+	{words: "network express-route list", path: subPath("expressRouteCircuits"), apiVersion: "2022-01-01"},
+	{words: "network private-dns zone list", path: subPath("privateDnsZones"), apiVersion: "2018-09-01"},
+	{
+		words: "network routeserver list", path: subPath("virtualHubs"), apiVersion: "2022-01-01",
+		keep: func(o map[string]any) bool {
+			k, _ := o["kind"].(string)
+			return strings.EqualFold(k, "RouteServer")
+		},
+	},
+	{words: "network vnet list", flags: []string{"--resource-group"}, path: rgPath("virtualNetworks"), apiVersion: "2025-07-01"},
+	{words: "network route-table list", flags: []string{"--resource-group"}, path: rgPath("routeTables"), apiVersion: "2025-07-01"},
+	{words: "network vnet-gateway list", flags: []string{"--resource-group"}, path: rgPath("virtualNetworkGateways"), apiVersion: "2025-01-01"},
+	{words: "network vpn-connection list", flags: []string{"--resource-group"}, path: rgPath("connections"), apiVersion: "2025-01-01"},
+	{
+		words: "network vnet subnet list", flags: []string{"--resource-group", "--vnet-name"},
+		path: childPath("--vnet-name", "virtualNetworks", "subnets"), apiVersion: childNetworkAPIVersion,
+	},
+	{
+		words: "network vnet peering list", flags: []string{"--resource-group", "--vnet-name"},
+		path: childPath("--vnet-name", "virtualNetworks", "virtualNetworkPeerings"), apiVersion: childNetworkAPIVersion,
+	},
+	{
+		words: "network express-route peering list", flags: []string{"--circuit-name", "--resource-group"},
+		path: childPath("--circuit-name", "expressRouteCircuits", "peerings"), apiVersion: childNetworkAPIVersion,
+	},
+	{
+		words: "network routeserver peering list", flags: []string{"--resource-group", "--routeserver"},
+		path: childPath("--routeserver", "virtualHubs", "bgpConnections"), apiVersion: childNetworkAPIVersion,
+	},
+	{
+		words: "network private-dns link vnet list", flags: []string{"--resource-group", "--zone-name"},
+		path: childPath("--zone-name", "privateDnsZones", "virtualNetworkLinks"), apiVersion: childPrivateDNSVersion,
+	},
+}
+
+// parseAZCommand splits an az command into its words and its
+// "--flag value" pairs. ok is false for a flag without a value or a
+// repeated flag.
+func parseAZCommand(command string) (words string, flags map[string]string, ok bool) {
+	fields := strings.Fields(command)
+	i := 0
+	for i < len(fields) && !strings.HasPrefix(fields[i], "-") {
+		i++
+	}
+	words = strings.Join(fields[:i], " ")
+	flags = map[string]string{}
+	for ; i < len(fields); i += 2 {
+		if !strings.HasPrefix(fields[i], "--") || i+1 >= len(fields) {
+			return "", nil, false
+		}
+		if _, dup := flags[fields[i]]; dup {
+			return "", nil, false
+		}
+		flags[fields[i]] = fields[i+1]
+	}
+	return words, flags, true
+}
+
+// matchNativeOp returns the operation answering command and its ARM
+// path for subscription sub.
+func matchNativeOp(command, sub string) (*nativeOp, string, bool) {
+	words, flags, ok := parseAZCommand(command)
+	if !ok {
+		return nil, "", false
+	}
+	for i := range nativeOps {
+		op := &nativeOps[i]
+		if op.words != words || len(op.flags) != len(flags) {
+			continue
+		}
+		escaped := make(map[string]string, len(flags))
+		match := true
+		for _, f := range op.flags {
+			v, has := flags[f]
+			if !has {
+				match = false
+				break
+			}
+			escaped[f] = url.PathEscape(v)
+		}
+		if match {
+			return op, op.path(url.PathEscape(sub), escaped), true
+		}
+	}
+	return nil, "", false
+}
+
+// isGUID reports whether s has the 8-4-4-4-12 hexadecimal GUID form.
+func isGUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if r != '-' {
+				return false
+			}
+		default:
+			if !strings.ContainsRune("0123456789abcdefABCDEF", r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// nativeStat counts the native calls of one az command family.
+type nativeStat struct {
+	calls, pages, items, notFound, failed int
+}
+
+// nativeBackend answers migrated az commands from ARM.
+type nativeBackend struct {
+	arm    *armTransport
+	logger *slog.Logger
+
+	mu     sync.Mutex
+	stats  map[string]*nativeStat
+	azLeft map[string]int // az command families still served by the CLI
+}
+
+var (
+	nativeCredOnce sync.Once
+	nativeCred     azcore.TokenCredential
+	nativeCredErr  error
+)
+
+// newNativeBackendFromEnv returns the hybrid backend when
+// OSIRIS_AZURE_ACQUISITION=hybrid, nil when the variable is empty or
+// "az", and an error for any other value or a credential failure.
+func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
+	switch mode := strings.ToLower(strings.TrimSpace(envLookup(envAcquisition))); mode {
+	case "", "az":
+		return nil, nil
+	case "hybrid":
+	default:
+		return nil, fmt.Errorf("%s=%q: expected az or hybrid", envAcquisition, mode)
+	}
+	nativeCredOnce.Do(func() {
+		nativeCred, nativeCredErr = newNativeCredential(envLookup(envAuth))
+	})
+	if nativeCredErr != nil {
+		return nil, fmt.Errorf("native authentication (%s): %w", envAuth, nativeCredErr)
+	}
+	t, err := newARMTransport(nativeCred, nil)
+	if err != nil {
+		return nil, err
+	}
+	logger.Warn("development hybrid acquisition enabled: migrated commands use native ARM, the rest the Azure CLI",
+		"auth", effectiveAuthMethod(envLookup(envAuth)), "native_commands", len(nativeOps))
+	return newNativeBackend(t, logger), nil
+}
+
+// effectiveAuthMethod names the sign-in the native path uses, for the
+// run log; an unset method is browser sign-in with the saved sign-in.
+func effectiveAuthMethod(method string) string {
+	m := strings.ToLower(strings.TrimSpace(method))
+	if m == "" {
+		m = authBrowser
+	}
+	switch m {
+	case authBrowser, authDeviceCode:
+		return m + " (user sign-in saved by azure login)"
+	}
+	return m
+}
+
+func newNativeBackend(t *armTransport, logger *slog.Logger) *nativeBackend {
+	return &nativeBackend{arm: t, logger: logger, stats: map[string]*nativeStat{}, azLeft: map[string]int{}}
+}
+
+// serve answers command when it is migrated. It returns the az-shaped
+// JSON array for the DTOs, the ARM wire JSON array for raw capture and
+// handled=true; handled=false leaves the command to the Azure CLI.
+func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled bool, err error) {
+	if n == nil {
+		return nil, nil, false, nil
+	}
+	op, path, ok := matchNativeOp(command, sub)
+	if ok && !isGUID(sub) {
+		return nil, nil, true, fmt.Errorf("native %s: subscription %q is not a subscription ID (GUID)", op.words, sub)
+	}
+	if !ok {
+		words, _, _ := parseAZCommand(command)
+		n.mu.Lock()
+		n.azLeft[words]++
+		n.mu.Unlock()
+		return nil, nil, false, nil
+	}
+	items, pages, err := n.arm.list(context.Background(), path, op.apiVersion)
+	n.record(op.words, pages, len(items), err)
+	if err != nil {
+		return nil, nil, true, fmt.Errorf("native %s: %w", op.words, err)
+	}
+	if op.keep != nil {
+		kept := items[:0]
+		for _, it := range items {
+			var o map[string]any
+			if json.Unmarshal(it, &o) == nil && op.keep(o) {
+				kept = append(kept, it)
+			}
+		}
+		items = kept
+	}
+	if wire, err = json.Marshal(items); err != nil {
+		return nil, nil, true, err
+	}
+	if shaped, err = azShape(items); err != nil {
+		return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+	}
+	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,
+		"pages", pages, "items", len(items))
+	return shaped, wire, true, nil
+}
+
+// serveREST answers an "az rest --method GET --url <ARM path>" call
+// for the Route Server IP configuration child list, returning the
+// merged {"value": [...]} body of every page.
+func (n *nativeBackend) serveREST(args []string) ([]byte, bool, error) {
+	if n == nil || len(args) != 5 || args[0] != "rest" || args[1] != "--method" ||
+		!strings.EqualFold(args[2], "GET") || args[3] != "--url" {
+		return nil, false, nil
+	}
+	u, err := url.Parse(args[4])
+	if err != nil || u.IsAbs() || !strings.Contains(strings.ToLower(u.Path), "/providers/microsoft.network/virtualhubs/") ||
+		!strings.HasSuffix(strings.ToLower(u.Path), "/ipconfigurations") {
+		return nil, false, nil
+	}
+	const family = "rest virtualHubs/ipConfigurations"
+	items, pages, err := n.arm.list(context.Background(), args[4], "")
+	n.record(family, pages, len(items), err)
+	if err != nil {
+		return nil, true, fmt.Errorf("native %s: %w", family, err)
+	}
+	if items == nil {
+		items = []json.RawMessage{}
+	}
+	out, err := json.Marshal(map[string]any{"value": items})
+	return out, true, err
+}
+
+func (n *nativeBackend) record(family string, pages, items int, err error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	s, ok := n.stats[family]
+	if !ok {
+		s = &nativeStat{}
+		n.stats[family] = s
+	}
+	s.calls++
+	s.pages += pages
+	s.items += items
+	switch {
+	case err != nil && isNotFound(err):
+		s.notFound++
+	case err != nil:
+		s.failed++
+	}
+}
+
+// logSummary writes one line per native command family and one line
+// listing the az command families still served by the Azure CLI.
+func (n *nativeBackend) logSummary(start time.Time) {
+	if n == nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	families := make([]string, 0, len(n.stats))
+	for f := range n.stats {
+		families = append(families, f)
+	}
+	sort.Strings(families)
+	for _, f := range families {
+		s := n.stats[f]
+		n.logger.Info("native ARM acquisition", "command", f, "calls", s.calls, "pages", s.pages,
+			"items", s.items, "not_found", s.notFound, "failed", s.failed)
+	}
+	left := make([]string, 0, len(n.azLeft))
+	for f, c := range n.azLeft {
+		left = append(left, fmt.Sprintf("%s=%d", f, c))
+	}
+	sort.Strings(left)
+	n.logger.Info("hybrid acquisition summary", "native_families", len(families),
+		"az_families", len(left), "elapsed", time.Since(start).Round(time.Millisecond).String())
+	n.logger.Debug("az command families still on the Azure CLI", "families", strings.Join(left, " "))
+}

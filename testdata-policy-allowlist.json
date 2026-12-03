@@ -7,7 +7,7 @@
       "reason": "README demo recording frames reviewed: only the public Cisco DevNet sandbox host, the admin placeholder user, APIC class names and object counts",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "README.md",
@@ -16,7 +16,7 @@
       "reason": "Try-it example targets the public Cisco DevNet ACI Simulator Always On sandbox host, which readers must use verbatim to reproduce the demo",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-19"
+      "review_by": "2027-06-01"
     },
     {
       "path": "README.md",
@@ -25,7 +25,43 @@
       "reason": "Audit-purpose try-it example targets the same public Cisco DevNet ACI Simulator Always On sandbox host",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-19"
+      "review_by": "2027-06-01"
+    },
+    {
+      "path": "osiris/hyperscalers/azure/native_entra.go",
+      "rule": "OSIRIS-PR-TDP-001",
+      "fingerprint": "sha256:a4248c9fbb546147da92e5f9a7d724cc",
+      "reason": "imdsTokenEndpoint: the fixed Azure Instance Metadata Service address that managed identity token requests must use, as documented at https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/how-to-use-vm-token",
+      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
+      "issue": "feature/osiris-hyperscalers-azure-0-7-0",
+      "review_by": "2027-06-01"
+    },
+    {
+      "path": "osiris/hyperscalers/azure/native_signin.go",
+      "rule": "OSIRIS-PR-TDP-001",
+      "fingerprint": "sha256:bcf5977eecca7d0c53ee20db90f79679",
+      "reason": "Browser sign-in listens on the IPv4 loopback address for the OAuth 2.0 native app loopback redirect (RFC 8252 section 7.3); no other address is valid for the redirect",
+      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
+      "issue": "feature/osiris-hyperscalers-azure-0-7-0",
+      "review_by": "2027-06-01"
+    },
+    {
+      "path": "osiris/hyperscalers/azure/native_signin.go",
+      "rule": "OSIRIS-PR-TDP-002",
+      "fingerprint": "sha256:b2cdcb22d90eb48d4f28a56876d25ae4",
+      "reason": "Browser sign-in also listens on the IPv6 loopback address with the same port, so the localhost redirect (RFC 8252 section 7.3) works whichever address the browser resolves",
+      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
+      "issue": "feature/osiris-hyperscalers-azure-0-7-0",
+      "review_by": "2027-06-01"
+    },
+    {
+      "path": "osiris/hyperscalers/azure/native_signin.go",
+      "rule": "OSIRIS-PR-TDP-011",
+      "fingerprint": "sha256:f1276ae5aa7bec85e7d9097d81c88f05",
+      "reason": "azureCLIClientID: the Microsoft Azure CLI first-party public client ID used for interactive sign-in without an app registration, as listed at https://learn.microsoft.com/en-us/power-platform/admin/apps-to-allow",
+      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
+      "issue": "feature/osiris-hyperscalers-azure-0-7-0",
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/apic/security_test.go",
@@ -34,7 +70,7 @@
       "reason": "Fabricated canary in the access key ID format (an SDK secret value pattern) placed in APIC tenant, application profile, vPC domain and neighbour fields proves a fail-closed APIC build aborts without echoing it",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/iosxe/transform_interfaces_test.go",
@@ -43,7 +79,7 @@
       "reason": "Non-contiguous netmask is the negative case proving invalid masks are rejected",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/iosxe/transform_interfaces_test.go",
@@ -52,7 +88,7 @@
       "reason": "Non-contiguous netmask is the negative case proving invalid masks are rejected",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/iosxe/transform_routing_test.go",
@@ -61,7 +97,7 @@
       "reason": "Non-contiguous netmask is the negative case proving invalid static route masks are skipped",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/iosxe/transform_routing_test.go",
@@ -70,7 +106,7 @@
       "reason": "Link-local prefix proves subnets skip IPv6 link-local addresses, the exact want list asserts it",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "osiris/network/cisco/nxos/nxos_test.go",
@@ -79,7 +115,7 @@
       "reason": "Truncated OpenSSH private key header with no key material, placed in a non-sensitive field, proves redactRawBody removes key material from raw command bodies",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -88,7 +124,7 @@
       "reason": "Bare RSA private key PEM header with no key material verifies the SDK pem_private_key value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -97,7 +133,7 @@
       "reason": "Bare PKCS 8 private key PEM header with no key material verifies the SDK pem_private_key value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -106,7 +142,7 @@
       "reason": "Fabricated access key ID after a Basic prefix proves the aws_access_key rule takes precedence over basic_auth",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -115,7 +151,7 @@
       "reason": "Fabricated GitHub OAuth token of placeholder characters verifies the SDK github_oauth value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -124,7 +160,7 @@
       "reason": "Fabricated GitHub personal access token of placeholder characters verifies the SDK github_pat value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -133,7 +169,7 @@
       "reason": "Fabricated JSON Web Token with a placeholder payload and signature verifies the SDK jwt value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "pkg/sdk/redact_test.go",
@@ -142,7 +178,7 @@
       "reason": "Fabricated access key ID (the published AWS documentation example) verifies the SDK aws_access_key value rule",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "testdata/osiris/hyperscalers/azure/hub-spoke/hub/az/backup-item-list-hub.json",
@@ -151,7 +187,7 @@
       "reason": "Recovery Services backup fabric name Azure is fixed by the service and cannot carry a LAB prefix",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     },
     {
       "path": "testdata/osiris/hyperscalers/azure/hub-spoke/spoke/az/backup-item-list-spoke.json",
@@ -160,7 +196,7 @@
       "reason": "Recovery Services backup fabric name Azure is fixed by the service and cannot carry a LAB prefix",
       "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
       "issue": "feature/ci-test-data-policy",
-      "review_by": "2027-11-18"
+      "review_by": "2027-06-01"
     }
   ]
 }
