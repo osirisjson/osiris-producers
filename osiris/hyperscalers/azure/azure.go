@@ -75,6 +75,13 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		client = NewClient(p.target.SubscriptionID, ctx.Logger)
 	}
 	client.purpose = p.cfg.Purpose
+	if client.native == nil && client.azExec == nil {
+		native, err := newNativeBackendFromEnv(ctx.Logger)
+		if err != nil {
+			return nil, err
+		}
+		client.native = native
+	}
 	// The Azure ARM body is only emitted using --purpose audit with
 	// --include-raw-body flag (osirismeta.Project strips extensions
 	// otherwise), so capture only then.
@@ -987,6 +994,10 @@ func Run(args []string) error {
 			return nil
 		case "template":
 			return runTemplate(args[1:])
+		case "login":
+			return runLogin(args[1:])
+		case "logout":
+			return runLogout(args[1:])
 		}
 	}
 

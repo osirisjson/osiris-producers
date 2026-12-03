@@ -3280,6 +3280,13 @@ type Client struct {
 	// tenantNames are the tenant display names from az account show and
 	// the ARM tenants API, keyed by lower-case tenant ID.
 	tenantNames map[string]string
+	// native, when set, answers migrated az commands from native ARM
+	// calls (development hybrid acquisition, see native_backend.go).
+	native *nativeBackend
+	// armSubscriptionID is the subscription GUID resolved by az account
+	// show; subscriptionID may be a display name, which ARM URLs do not
+	// accept.
+	armSubscriptionID string
 }
 
 // NewClient creates a new Azure CLI client for the given subscription.
@@ -3293,6 +3300,7 @@ func NewClient(subscriptionID string, logger *slog.Logger) *Client {
 // Collect fetches all networking resources for the subscription.
 func (c *Client) Collect() (*SubscriptionData, error) {
 	data := &SubscriptionData{}
+	defer c.native.logSummary(time.Now())
 
 	// Subscription info.
 	sub, err := c.fetchSubscription()
@@ -3300,6 +3308,7 @@ func (c *Client) Collect() (*SubscriptionData, error) {
 		return nil, fmt.Errorf("fetching subscription info: %w", err)
 	}
 	data.Subscription = sub
+	c.armSubscriptionID = sub.SubscriptionID
 	data.TenantNames = c.tenantNames
 	data.AccessibleSubscriptions = c.collectAccessibleSubscriptions()
 
@@ -4526,8 +4535,29 @@ func (c *Client) resolveTenantName(tenantID, fromShow string) string {
 	return ""
 }
 
-// queryInto executes an az command and unmarshals the JSON array result into dest.
+// nativeSubscriptionID returns the subscription GUID for native ARM
+// paths: the one resolved by az account show, else the configured
+// value.
+func (c *Client) nativeSubscriptionID() string {
+	if c.armSubscriptionID != "" {
+		return c.armSubscriptionID
+	}
+	return c.subscriptionID
+}
+
+// queryInto executes an az command and unmarshals the JSON array result
+// into dest.
 func (c *Client) queryInto(command string, dest any) error {
+	if shaped, wire, ok, err := c.native.serve(command, c.nativeSubscriptionID()); ok {
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(shaped, dest); err != nil {
+			return err
+		}
+		c.raw.capture(wire)
+		return nil
+	}
 	out, err := c.execAZ(command)
 	if err != nil {
 		return err
@@ -4676,6 +4706,9 @@ func (c *Client) execAZArgs(args []string) ([]byte, error) {
 // where the subscription is filtered via KQL or the --subscriptions
 // parameter rather than the global --subscription flag.
 func (c *Client) execAZArgsNoSub(args []string) ([]byte, error) {
+	if out, ok, err := c.native.serveREST(args); ok {
+		return out, err
+	}
 	all := make([]string, len(args), len(args)+2)
 	copy(all, args)
 	return c.runAZ(args[0], append(all, "--output", "json"), "executing Azure CLI (no-sub)")
