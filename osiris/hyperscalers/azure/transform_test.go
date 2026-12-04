@@ -3102,3 +3102,36 @@ func TestStorageIPRulesFromCLIOutput(t *testing.T) {
 		}
 	}
 }
+
+// TestNSGRuleApplicationSecurityGroups exports the application security
+// groups a rule uses as its source or destination.
+func TestNSGRuleApplicationSecurityGroups(t *testing.T) {
+	asg := "/subscriptions/00000000-0000-1000-8000-000000000001/resourceGroups/LAB-RG/providers/Microsoft.Network/applicationSecurityGroups/"
+	js := `[{"id":"/subscriptions/00000000-0000-1000-8000-000000000001/resourceGroups/LAB-RG/providers/Microsoft.Network/networkSecurityGroups/LAB-NSG01","name":"LAB-NSG01",
+	"securityRules":[{"name":"LAB-ALLOW-APP","priority":100,"direction":"Inbound","access":"Allow","protocol":"Tcp","sourcePortRange":"*","destinationPortRange":"443",
+	"sourceApplicationSecurityGroups":[{"id":"` + asg + `LAB-ASG-WEB"}],"destinationApplicationSecurityGroups":[{"id":"` + asg + `LAB-ASG-APP"}]},
+	{"name":"LAB-ALLOW-PREFIX","priority":200,"direction":"Inbound","access":"Allow","protocol":"Tcp","sourceAddressPrefix":"192.0.2.0/24","destinationAddressPrefix":"*"}]}]`
+	var nsgs []NetworkSecurityGroup
+	if err := json.Unmarshal([]byte(js), &nsgs); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := TransformNSGs(nsgs, SubscriptionInfo{SubscriptionID: "00000000-0000-1000-8000-000000000001"})
+	rules, _ := res[0].Properties["security_rules"].([]map[string]any)
+	if len(rules) != 2 {
+		t.Fatalf("security_rules %v", res[0].Properties["security_rules"])
+	}
+	byName := map[string]map[string]any{}
+	for _, r := range rules {
+		byName[r["name"].(string)] = r
+	}
+	app := byName["LAB-ALLOW-APP"]
+	if src, _ := app["source_application_security_groups"].([]string); len(src) != 1 || src[0] != asg+"LAB-ASG-WEB" {
+		t.Errorf("source ASGs: %v", app)
+	}
+	if dst, _ := app["destination_application_security_groups"].([]string); len(dst) != 1 || dst[0] != asg+"LAB-ASG-APP" {
+		t.Errorf("destination ASGs: %v", app)
+	}
+	if _, ok := byName["LAB-ALLOW-PREFIX"]["source_application_security_groups"]; ok {
+		t.Error("a prefix rule gained an ASG field")
+	}
+}

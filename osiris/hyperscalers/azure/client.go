@@ -281,6 +281,10 @@ type NSGSecurityRule struct {
 	SourceAddressPrefixes      []string `json:"sourceAddressPrefixes"`
 	DestinationAddressPrefix   string   `json:"destinationAddressPrefix"`
 	DestinationAddressPrefixes []string `json:"destinationAddressPrefixes"`
+	// Application security groups used as the source or destination
+	// instead of address prefixes.
+	SourceApplicationSecurityGroups      []azARMRef `json:"sourceApplicationSecurityGroups"`
+	DestinationApplicationSecurityGroups []azARMRef `json:"destinationApplicationSecurityGroups"`
 }
 
 // NetworkSecurityGroup represents an Azure NSG.
