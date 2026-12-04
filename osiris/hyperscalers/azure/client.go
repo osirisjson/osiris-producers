@@ -3592,8 +3592,8 @@ func (c *Client) collectKVAndSQLEnrichments(data *SubscriptionData) {
 	}
 
 	kql := fmt.Sprintf(
-		`Resources | where subscriptionId =~ '%s' | where type =~ 'microsoft.keyvault/vaults' or type =~ 'microsoft.sql/servers' | project id, type, tlsVersion = tostring(coalesce(properties.minimumTlsVersion, properties.minimalTlsVersion)), defaultAction = tostring(properties.networkAcls.defaultAction), publicNetworkAccess = tostring(properties.publicNetworkAccess), restrictOutbound = tostring(properties.restrictOutboundNetworkAccess)`,
-		c.subscriptionID,
+		`Resources | where subscriptionId =~ '%s' | where type =~ 'microsoft.keyvault/vaults' or type =~ 'microsoft.sql/servers' | project id, type, tlsVersion = tostring(coalesce(properties.minimumTlsVersion, properties.minimalTlsVersion)), defaultAction = tostring(properties.networkAcls.defaultAction), publicNetworkAccess = tostring(properties.publicNetworkAccess), restrictOutbound = tostring(properties.restrictOutboundNetworkAccess) | order by id asc`,
+		c.subscriptionGUID(),
 	)
 
 	type enrichItem struct {
@@ -3604,26 +3604,17 @@ func (c *Client) collectKVAndSQLEnrichments(data *SubscriptionData) {
 		PublicNetworkAccess string `json:"publicNetworkAccess"`
 		RestrictOutbound    string `json:"restrictOutbound"`
 	}
-	type enrichPage struct {
-		Count int          `json:"count"`
-		Data  []enrichItem `json:"data"`
-	}
-
-	args := []string{"graph", "query", "-q", kql, "--first", "1000"}
-	out, err := c.execAZArgsNoSub(args)
+	rows, err := graphQueryAll[enrichItem](c, kql)
 	if err != nil {
-		c.logger.Debug("KV/SQL enrichment graph query failed", "error", err)
-		return
-	}
-	var page enrichPage
-	if err := json.Unmarshal(out, &page); err != nil {
-		c.logger.Debug("failed to parse KV/SQL enrichment response", "error", err)
-		return
+		c.logger.Debug("KV/SQL enrichment graph query failed", "error", err, "rows", len(rows))
+		if len(rows) == 0 {
+			return
+		}
 	}
 
 	kvMap := make(map[string]enrichItem, len(data.KeyVaults))
 	sqlMap := make(map[string]enrichItem, len(data.SQLServers))
-	for _, item := range page.Data {
+	for _, item := range rows {
 		lower := strings.ToLower(item.ID)
 		if strings.Contains(lower, "/microsoft.keyvault/vaults/") {
 			kvMap[lower] = item
@@ -4253,8 +4244,8 @@ func (c *Client) collectArcExtensions(data *SubscriptionData) {
 	// Note: autoUpgradeMinorVersion is intentionally excluded - ARM / Resource Graph
 	// returns it as 0/1 (number) which Go's json decoder rejects for bool fields.
 	kql := fmt.Sprintf(
-		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.hybridcompute/machines/extensions' | project id, name, resourceGroup, publisher = tostring(properties.publisher), extType = tostring(properties.type), typeHandlerVersion = tostring(properties.typeHandlerVersion), provisioningState = tostring(properties.provisioningState)`,
-		c.subscriptionID,
+		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.hybridcompute/machines/extensions' | project id, name, resourceGroup, publisher = tostring(properties.publisher), extType = tostring(properties.type), typeHandlerVersion = tostring(properties.typeHandlerVersion), provisioningState = tostring(properties.provisioningState) | order by id asc`,
+		c.subscriptionGUID(),
 	)
 
 	type arcExtItem struct {
@@ -4266,21 +4257,12 @@ func (c *Client) collectArcExtensions(data *SubscriptionData) {
 		TypeHandlerVersion string `json:"typeHandlerVersion"`
 		ProvisioningState  string `json:"provisioningState"`
 	}
-	type graphPage struct {
-		Data []arcExtItem `json:"data"`
-	}
-
-	args := []string{"graph", "query", "-q", kql, "--first", "1000"}
-	out, err := c.execAZArgsNoSub(args)
+	rows, err := graphQueryAll[arcExtItem](c, kql)
 	if err != nil {
-		c.logger.Warn("failed to collect arc extensions", "error", err)
-		return
-	}
-
-	var page graphPage
-	if err := json.Unmarshal(out, &page); err != nil {
-		c.logger.Warn("failed to parse arc extension response", "error", err)
-		return
+		c.logger.Warn("failed to collect arc extensions", "error", err, "rows", len(rows))
+		if len(rows) == 0 {
+			return
+		}
 	}
 
 	// Build machine ID -> index map for fast lookup.
@@ -4289,7 +4271,7 @@ func (c *Client) collectArcExtensions(data *SubscriptionData) {
 		machineIdx[strings.ToLower(m.ID)] = i
 	}
 
-	for _, item := range page.Data {
+	for _, item := range rows {
 		// Extension ID format: .../providers/Microsoft.HybridCompute/machines/{name}/extensions/{ext}
 		idx := strings.LastIndex(strings.ToLower(item.ID), "/extensions/")
 		if idx < 0 {
@@ -4535,10 +4517,11 @@ func (c *Client) resolveTenantName(tenantID, fromShow string) string {
 	return ""
 }
 
-// nativeSubscriptionID returns the subscription GUID for native ARM
-// paths: the one resolved by az account show, else the configured
-// value.
-func (c *Client) nativeSubscriptionID() string {
+// subscriptionGUID returns the subscription GUID for ARM paths and
+// Resource Graph queries: the one resolved by az account show, else
+// the configured value. The configured value may be a display name,
+// which az accepts but ARM URLs and the subscriptionId column do not.
+func (c *Client) subscriptionGUID() string {
 	if c.armSubscriptionID != "" {
 		return c.armSubscriptionID
 	}
@@ -4548,7 +4531,7 @@ func (c *Client) nativeSubscriptionID() string {
 // queryInto executes an az command and unmarshals the JSON array result
 // into dest.
 func (c *Client) queryInto(command string, dest any) error {
-	if shaped, wire, ok, err := c.native.serve(command, c.nativeSubscriptionID()); ok {
+	if shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID()); ok {
 		if err != nil {
 			return err
 		}
@@ -4784,7 +4767,7 @@ func (c *Client) collectGraphEnvelopes(data *SubscriptionData) {
 	// collectResourceTimestamps ($expand on the ARM list endpoint).
 	kql := fmt.Sprintf(
 		`Resources | where subscriptionId =~ '%s' | project id, kind, sku, identity, managedBy, plan, systemData, provisioningState = tostring(properties.provisioningState), publicNetworkAccess = tostring(properties.publicNetworkAccess) | order by id asc`,
-		c.subscriptionID,
+		c.subscriptionGUID(),
 	)
 
 	type graphItem struct {
@@ -4878,7 +4861,7 @@ func (c *Client) collectResourceTimestamps(data *SubscriptionData) {
 
 	url := fmt.Sprintf(
 		"/subscriptions/%s/resources?api-version=2021-04-01&$expand=createdTime,changedTime,provisioningState",
-		c.subscriptionID,
+		c.subscriptionGUID(),
 	)
 
 	total := 0
@@ -4973,7 +4956,7 @@ func (c *Client) collectChildTimestamps(data *SubscriptionData) {
 		}
 		url := fmt.Sprintf(
 			"/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Sql/servers/%s/databases?api-version=2023-08-01&$expand=createdTime,changedTime,provisioningState",
-			c.subscriptionID, s.ResourceGroup, s.Name,
+			c.subscriptionGUID(), s.ResourceGroup, s.Name,
 		)
 		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
 		if err != nil {
@@ -4995,7 +4978,7 @@ func (c *Client) collectChildTimestamps(data *SubscriptionData) {
 		}
 		url := fmt.Sprintf(
 			"/subscriptions/%s/resourceGroups/%s/providers/Microsoft.ContainerService/managedClusters/%s/agentPools?api-version=2024-09-01&$expand=createdTime,changedTime,provisioningState",
-			c.subscriptionID, cl.ResourceGroup, cl.Name,
+			c.subscriptionGUID(), cl.ResourceGroup, cl.Name,
 		)
 		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
 		if err != nil {
@@ -5433,26 +5416,55 @@ func (c *Client) collectFlowLogs(data *SubscriptionData) {
 		return
 	}
 	kql := fmt.Sprintf(
-		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.network/networkwatchers/flowlogs' | project id, name, location, resourceGroup, targetResourceId = tostring(properties.targetResourceId), storageId = tostring(properties.storageId), enabled = tobool(properties.enabled)`,
-		c.subscriptionID,
+		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.network/networkwatchers/flowlogs' | project id, name, location, resourceGroup, targetResourceId = tostring(properties.targetResourceId), storageId = tostring(properties.storageId), enabled = tobool(properties.enabled) | order by id asc`,
+		c.subscriptionGUID(),
 	)
-	type flowLogPage struct {
-		Count int       `json:"count"`
-		Data  []FlowLog `json:"data"`
-	}
-	args := []string{"graph", "query", "-q", kql, "--first", "1000"}
-	out, err := c.execAZArgsNoSub(args)
+	rows, err := graphQueryAll[FlowLog](c, kql)
 	if err != nil {
-		c.logger.Warn("failed to collect flow logs", "error", err)
-		return
+		c.logger.Warn("failed to collect flow logs", "error", err, "rows", len(rows))
+		if len(rows) == 0 {
+			return
+		}
 	}
-	var page flowLogPage
-	if err := json.Unmarshal(out, &page); err != nil {
-		c.logger.Warn("failed to parse flow log response", "error", err)
-		return
+	data.FlowLogs = rows
+	c.logger.Info("collected", "type", "NSG flow logs", "count", len(rows))
+}
+
+// graphMaxPages stops a Resource Graph skip-token loop that never ends.
+const graphMaxPages = 10000
+
+// graphQueryAll runs kql with az graph query, following skip_token
+// until the last page, and decodes every row as T. On an error it
+// returns the rows of the pages read so far with the error.
+func graphQueryAll[T any](c *Client, kql string) ([]T, error) {
+	type page struct {
+		Data      []T    `json:"data"`
+		SkipToken string `json:"skip_token"`
 	}
-	data.FlowLogs = page.Data
-	c.logger.Info("collected", "type", "NSG flow logs", "count", len(page.Data))
+	var rows []T
+	skipToken := ""
+	for pages := 0; ; pages++ {
+		if pages >= graphMaxPages {
+			return rows, fmt.Errorf("graph query: more than %d pages", graphMaxPages)
+		}
+		args := []string{"graph", "query", "-q", kql, "--first", "1000"}
+		if skipToken != "" {
+			args = append(args, "--skip-token", skipToken)
+		}
+		out, err := c.execAZArgsNoSub(args)
+		if err != nil {
+			return rows, err
+		}
+		var p page
+		if err := json.Unmarshal(out, &p); err != nil {
+			return rows, fmt.Errorf("graph query: decoding page %d: %w", pages+1, err)
+		}
+		rows = append(rows, p.Data...)
+		if p.SkipToken == "" {
+			return rows, nil
+		}
+		skipToken = p.SkipToken
+	}
 }
 
 // listedPropertyTypes are the ARM types collected with az resource list,
@@ -5484,7 +5496,7 @@ func (c *Client) fillListedProperties(data *SubscriptionData) {
 	}
 	kql := fmt.Sprintf(
 		`Resources | where subscriptionId =~ '%s' and type in~ (%s) | project id, properties | order by id asc`,
-		c.subscriptionID, strings.Join(quoted, ", "),
+		c.subscriptionGUID(), strings.Join(quoted, ", "),
 	)
 	type page struct {
 		Data []struct {
@@ -5547,7 +5559,7 @@ func (c *Client) fillVMPowerStates(vms []VirtualMachine) {
 	}
 	kql := fmt.Sprintf(
 		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.compute/virtualmachines' | project id, powerState = tostring(properties.extended.instanceView.powerState.code) | where isnotempty(powerState) | order by id asc`,
-		c.subscriptionID,
+		c.subscriptionGUID(),
 	)
 	type page struct {
 		Data []struct {
@@ -5697,7 +5709,7 @@ func fillProps[T any, P any](items []T, field func(*T) (string, **P), graph map[
 func (c *Client) collectDCRAssociations(data *SubscriptionData) {
 	kql := fmt.Sprintf(
 		`insightsresources | where subscriptionId =~ '%s' and type =~ 'microsoft.insights/datacollectionruleassociations' | project id, name, dataCollectionRuleId = tostring(properties.dataCollectionRuleId) | where isnotempty(dataCollectionRuleId) | order by id asc`,
-		c.subscriptionID,
+		c.subscriptionGUID(),
 	)
 	type page struct {
 		Data      []DCRAssociation `json:"data"`
