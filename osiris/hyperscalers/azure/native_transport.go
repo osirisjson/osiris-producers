@@ -191,6 +191,20 @@ func isNotFound(err error) bool {
 // "resourceGroup" from the resourceGroups segment of its ARM ID when
 // it has none. Numbers are preserved verbatim.
 func azShape(items []json.RawMessage) ([]byte, error) {
+	return azShapeRenamed(items, nil)
+}
+
+// keyRename is one member the Azure CLI prints under another name than
+// ARM: at Parent (dot-separated members below the hoisted object,
+// arrays crossed implicitly, "" is the object itself) the member From
+// is renamed To. The Azure SDK for Python model behind the az command
+// defines these names.
+type keyRename struct {
+	Parent, From, To string
+}
+
+// azShapeRenamed is [azShape] followed by renames, applied in order.
+func azShapeRenamed(items []json.RawMessage, renames []keyRename) ([]byte, error) {
 	out := make([]any, 0, len(items))
 	for _, it := range items {
 		dec := json.NewDecoder(bytes.NewReader(it))
@@ -199,7 +213,11 @@ func azShape(items []json.RawMessage) ([]byte, error) {
 		if err := dec.Decode(&v); err != nil {
 			return nil, err
 		}
-		out = append(out, flattenARM(v, true))
+		v = flattenARM(v, true)
+		for _, r := range renames {
+			renameAt(v, r.Parent, r.From, r.To)
+		}
+		out = append(out, v)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -243,6 +261,32 @@ func flattenARM(v any, top bool) any {
 		return x
 	}
 	return v
+}
+
+// renameAt renames member from to in every object reached by the
+// dot-separated parent path below v, arrays on the way are crossed.
+// A member already named to is kept.
+func renameAt(v any, parent, from, to string) {
+	switch x := v.(type) {
+	case []any:
+		for _, e := range x {
+			renameAt(e, parent, from, to)
+		}
+	case map[string]any:
+		if parent != "" {
+			head, rest, _ := strings.Cut(parent, ".")
+			if child, ok := x[head]; ok {
+				renameAt(child, rest, from, to)
+			}
+			return
+		}
+		if val, ok := x[from]; ok {
+			if _, taken := x[to]; !taken {
+				x[to] = val
+			}
+			delete(x, from)
+		}
+	}
 }
 
 // armResourceGroup returns the resource group name of an ARM ID as
