@@ -62,6 +62,34 @@ type nativeOp struct {
 	// unshaped marks commands whose az output is the ARM object as
 	// returned, "properties" included (no [azShape]).
 	unshaped bool
+	// further lists the az command reads, in order, after path, their
+	// items follow the items of the first list.
+	also []nativeList
+	// renames are the members the az command prints under its own
+	// name (see [keyRename]).
+	renames []keyRename
+}
+
+// storageAccountRenames are the Microsoft.Storage/storageAccounts
+// members az storage account list prints under other names.
+var storageAccountRenames = []keyRename{
+	{"", "supportsHttpsTrafficOnly", "enableHttpsTrafficOnly"},
+	{"", "isNfsV3Enabled", "enableNfsV3"},
+	{"", "networkAcls", "networkRuleSet"},
+	{"networkRuleSet.ipRules", "value", "ipAddressOrRange"},
+	{"networkRuleSet.virtualNetworkRules", "id", "virtualNetworkResourceId"},
+}
+
+// nativeList is one more ARM list an az command reads.
+type nativeList struct {
+	path       func(sub string, f map[string]string) string
+	apiVersion string
+}
+
+// providerList returns the subscription-level list of a resource type,
+// e.g. providerList("Microsoft.Compute", "virtualMachines").
+func providerList(namespace, collection string) func(string, map[string]string) string {
+	return subscriptionPath("/providers/" + namespace + "/" + collection)
 }
 
 // subscriptionPath returns a subscription-level collection path; rel
@@ -99,8 +127,29 @@ const (
 	locksAPIVersion          = "2016-09-01"
 )
 
-// nativeOps are the migrated az commands.
+// nativeOps are the migrated az commands. Each uses the request the
+// Azure CLI sends for the same command: path and api-version, preview
+// versions included, as measured with az --debug.
 var nativeOps = []nativeOp{
+	// Compute, storage and identity.
+	{words: "vm list", path: providerList("Microsoft.Compute", "virtualMachines"), apiVersion: "2026-04-01"},
+	{words: "vmss list", path: providerList("Microsoft.Compute", "virtualMachineScaleSets"), apiVersion: "2024-11-01"},
+	{words: "vm availability-set list", path: providerList("Microsoft.Compute", "availabilitySets"), apiVersion: "2025-04-01"},
+	{words: "snapshot list", path: providerList("Microsoft.Compute", "snapshots"), apiVersion: "2025-01-02"},
+	{words: "storage account list", path: providerList("Microsoft.Storage", "storageAccounts"), apiVersion: "2025-08-01", renames: storageAccountRenames},
+	{
+		// az keyvault list reads vaults through the generic resource
+		// list (no properties) and then the managed HSMs.
+		words: "keyvault list", apiVersion: "2015-11-01",
+		path: subscriptionPath("/resources?$filter=resourceType%20eq%20%27Microsoft.KeyVault%2Fvaults%27"),
+		also: []nativeList{{path: providerList("Microsoft.KeyVault", "managedHSMs"), apiVersion: "2026-02-01"}},
+	},
+	{
+		words: "acr list", path: providerList("Microsoft.ContainerRegistry", "registries"), apiVersion: "2026-03-01-preview",
+		renames: []keyRename{{"networkRuleSet.ipRules", "value", "ipAddressOrRange"}},
+	},
+	{words: "identity list", path: providerList("Microsoft.ManagedIdentity", "userAssignedIdentities"), apiVersion: "2025-05-31-preview"},
+
 	{words: "group list", path: subscriptionPath("/resourcegroups"), apiVersion: resourceGroupsAPIVersion, unshaped: true},
 	{words: "lock list", path: subscriptionPath("/providers/Microsoft.Authorization/locks"), apiVersion: locksAPIVersion},
 	{words: "network nic list", path: subPath("networkInterfaces"), apiVersion: "2023-11-01"},
@@ -196,6 +245,15 @@ func matchNativeOp(command, sub string) (*nativeOp, string, bool) {
 		}
 	}
 	return nil, "", false
+}
+
+// escapeFlags returns the flag values path-escaped.
+func escapeFlags(f map[string]string) map[string]string {
+	out := make(map[string]string, len(f))
+	for k, v := range f {
+		out[k] = url.PathEscape(v)
+	}
+	return out
 }
 
 // isGUID reports whether s has the 8-4-4-4-12 hexadecimal GUID form.
@@ -345,6 +403,16 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		return nil, nil, false, nil
 	}
 	items, pages, err := n.arm.list(context.Background(), path, op.apiVersion)
+	if err == nil {
+		_, f, _ := parseAZCommand(command)
+		for _, l := range op.also {
+			more, p, lerr := n.arm.list(context.Background(), l.path(url.PathEscape(sub), escapeFlags(f)), l.apiVersion)
+			items, pages, err = append(items, more...), pages+p, lerr
+			if err != nil {
+				break
+			}
+		}
+	}
 	n.record(op.words, pages, len(items), err)
 	if err != nil {
 		return nil, nil, true, fmt.Errorf("native %s: %w", op.words, err)
@@ -367,7 +435,7 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	}
 	if op.unshaped {
 		shaped = wire
-	} else if shaped, err = azShape(items); err != nil {
+	} else if shaped, err = azShapeRenamed(items, op.renames); err != nil {
 		return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
 	}
 	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,

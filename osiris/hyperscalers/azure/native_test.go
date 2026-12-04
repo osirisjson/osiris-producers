@@ -163,7 +163,7 @@ func TestMatchNativeOp(t *testing.T) {
 		{"network vnet list", "", false},                                               // az form without -g stays on the CLI
 		{"network nic list --resource-group LAB-RG", "", false},                        // unexpected flag
 		{"network vnet list --resource-group LAB-A --resource-group LAB-B", "", false}, // repeated flag
-		{"vm list", "", false},
+		{"aks list", "", false},
 		{"network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", "", false},
 	}
 	for _, tc := range cases {
@@ -297,11 +297,11 @@ func TestHybridQueryInto(t *testing.T) {
 		t.Errorf("route server filter: %+v", servers)
 	}
 
-	var vms []VirtualMachine
-	if err := c.queryInto("vm list", &vms); err != nil {
+	var clusters []AKSCluster
+	if err := c.queryInto("aks list", &clusters); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "vm list") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "aks list") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -905,5 +905,106 @@ func TestInteractiveSignInIgnoresServicePrincipalEnv(t *testing.T) {
 	}
 	if got := cred.(*interactiveCredential).clientID; got != spn[envInteractiveClient] {
 		t.Errorf("override client %q, want %q", got, spn[envInteractiveClient])
+	}
+}
+
+// TestHybridComputeStorageRequests checks that each migrated top-level
+// list of batch 1 sends the request the Azure CLI sends (path and
+// api-version), and that az keyvault list reads vaults, then managed
+// HSMs.
+func TestHybridComputeStorageRequests(t *testing.T) {
+	var got []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		req := r.URL.Path + "?api-version=" + r.URL.Query().Get("api-version")
+		if f := r.URL.Query().Get("$filter"); f != "" {
+			req += "&$filter=" + f
+		}
+		got = append(got, req)
+		name := "LAB-" + strings.ToUpper(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:])
+		io.WriteString(w, `{"value":[{"id":"/subscriptions/`+nativeTestSub+`/resourceGroups/LAB-RG/providers/X/y/`+name+`","name":"`+name+`","properties":{"provisioningState":"Succeeded"}}]}`)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	c.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("az called: %v", args)
+		return nil, "", io.EOF
+	}
+	sub := "/subscriptions/" + nativeTestSub
+	tests := []struct {
+		command string
+		want    []string
+		items   int
+	}{
+		{"vm list", []string{sub + "/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01"}, 1},
+		{"vmss list", []string{sub + "/providers/Microsoft.Compute/virtualMachineScaleSets?api-version=2024-11-01"}, 1},
+		{"vm availability-set list", []string{sub + "/providers/Microsoft.Compute/availabilitySets?api-version=2025-04-01"}, 1},
+		{"snapshot list", []string{sub + "/providers/Microsoft.Compute/snapshots?api-version=2025-01-02"}, 1},
+		{"storage account list", []string{sub + "/providers/Microsoft.Storage/storageAccounts?api-version=2025-08-01"}, 1},
+		{"keyvault list", []string{
+			sub + "/resources?api-version=2015-11-01&$filter=resourceType eq 'Microsoft.KeyVault/vaults'",
+			sub + "/providers/Microsoft.KeyVault/managedHSMs?api-version=2026-02-01",
+		}, 2},
+		{"acr list", []string{sub + "/providers/Microsoft.ContainerRegistry/registries?api-version=2026-03-01-preview"}, 1},
+		{"identity list", []string{sub + "/providers/Microsoft.ManagedIdentity/userAssignedIdentities?api-version=2025-05-31-preview"}, 1},
+	}
+	for _, tt := range tests {
+		got = nil
+		var items []map[string]any
+		if err := c.queryInto(tt.command, &items); err != nil {
+			t.Fatalf("%s: %v", tt.command, err)
+		}
+		if strings.Join(got, "\n") != strings.Join(tt.want, "\n") {
+			t.Errorf("%s requests:\n%s\nwant:\n%s", tt.command, strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+		}
+		if len(items) != tt.items || items[0]["provisioningState"] != "Succeeded" || items[0]["resourceGroup"] != "LAB-RG" {
+			t.Errorf("%s: az-shaped items %v", tt.command, items)
+		}
+		if s := c.native.stats[tt.command]; s == nil || s.calls != 1 || s.items != tt.items || s.pages != len(tt.want) {
+			t.Errorf("%s stats %+v", tt.command, s)
+		}
+	}
+}
+
+// TestStorageAccountRenames shapes an ARM storage account the way az
+// storage account list prints it, so the existing DTO decodes it.
+func TestStorageAccountRenames(t *testing.T) {
+	wire := json.RawMessage(`{"id":"/subscriptions/` + nativeTestSub + `/resourceGroups/LAB-RG/providers/Microsoft.Storage/storageAccounts/labstorage01","name":"labstorage01",
+	"properties":{"supportsHttpsTrafficOnly":true,"isNfsV3Enabled":true,"isSftpEnabled":true,"isLocalUserEnabled":true,
+	"networkAcls":{"defaultAction":"Deny","bypass":"AzureServices",
+	"ipRules":[{"value":"192.0.2.10","action":"Allow"}],
+	"virtualNetworkRules":[{"id":"/subscriptions/` + nativeTestSub + `/resourceGroups/LAB-RG/providers/Microsoft.Network/virtualNetworks/LAB-VNET/subnets/LAB-SNET","action":"Allow","state":"Succeeded"}]}}}`)
+	shaped, err := azShapeRenamed([]json.RawMessage{wire}, storageAccountRenames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw []map[string]any
+	if err := json.Unmarshal(shaped, &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"supportsHttpsTrafficOnly", "networkAcls", "isNfsV3Enabled"} {
+		if _, ok := raw[0][k]; ok {
+			t.Errorf("ARM name %q left in az-shaped output", k)
+		}
+	}
+	nrs, _ := raw[0]["networkRuleSet"].(map[string]any)
+	ip := nrs["ipRules"].([]any)[0].(map[string]any)
+	vnet := nrs["virtualNetworkRules"].([]any)[0].(map[string]any)
+	if ip["ipAddressOrRange"] != "192.0.2.10" || ip["value"] != nil || vnet["virtualNetworkResourceId"] == nil || vnet["id"] != nil {
+		t.Errorf("nested renames: ip %v vnet %v", ip, vnet)
+	}
+	if raw[0]["enableNfsV3"] != true || raw[0]["isSftpEnabled"] != true || raw[0]["isLocalUserEnabled"] != true {
+		t.Errorf("az renames only isNfsV3Enabled, keeps isSftpEnabled and isLocalUserEnabled: %v", raw[0])
+	}
+
+	var sa []StorageAccount
+	if err := json.Unmarshal(shaped, &sa); err != nil {
+		t.Fatal(err)
+	}
+	if !sa[0].EnableHTTPSTrafficOnly || sa[0].NetworkRuleSet == nil || sa[0].NetworkRuleSet.DefaultAction != "Deny" ||
+		sa[0].NetworkRuleSet.Bypass != "AzureServices" || len(sa[0].NetworkRuleSet.VirtualNetworkRules) != 1 ||
+		sa[0].NetworkRuleSet.VirtualNetworkRules[0].ID == "" {
+		t.Errorf("DTO decode: %+v %+v", sa[0], sa[0].NetworkRuleSet)
 	}
 }
