@@ -591,7 +591,7 @@ func (c *interactiveCredential) GetToken(ctx context.Context, opts policy.TokenR
 		}
 		if c.canPrompt != nil && !c.canPrompt() {
 			return azcore.AccessToken{}, &AuthError{Method: c.entra.method, Code: "not_signed_in",
-				Description: "no valid sign-in; run: osirisjson-producer azure login"}
+				Description: "no valid sign-in please run: osirisjson-producer azure login"}
 		}
 		now := time.Now()
 		tr, err := c.flow(ctx, c.entra, c.clientID, scope)
