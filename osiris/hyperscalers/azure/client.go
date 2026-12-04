@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -5905,111 +5906,16 @@ func (c *Client) collectEffectiveRoutes(nics []NetworkInterface) {
 	}
 }
 
-// sliceLen returns the length of a pointer-to-slice via
-// reflection-free type switch.
+// sliceLen returns the length of the slice v points to, or 0 when v is
+// not a non-nil pointer to a slice. It reads any element type, so the
+// count logged for a collected type cannot fall behind the list of
+// collected types.
 func sliceLen(v any) int {
-	switch s := v.(type) {
-	case *[]VirtualNetwork:
-		return len(*s)
-	case *[]Subnet:
-		return len(*s)
-	case *[]NetworkInterface:
-		return len(*s)
-	case *[]NetworkSecurityGroup:
-		return len(*s)
-	case *[]RouteTable:
-		return len(*s)
-	case *[]PublicIPAddress:
-		return len(*s)
-	case *[]LoadBalancer:
-		return len(*s)
-	case *[]PrivateEndpoint:
-		return len(*s)
-	case *[]VNetGateway:
-		return len(*s)
-	case *[]PrivateDNSZone:
-		return len(*s)
-	case *[]DNSZone:
-		return len(*s)
-	case *[]NATGateway:
-		return len(*s)
-	case *[]ExpressRouteCircuit:
-		return len(*s)
-	case *[]AzureFirewall:
-		return len(*s)
-	case *[]ApplicationGateway:
-		return len(*s)
-	case *[]VirtualMachine:
-		return len(*s)
-	case *[]AppServicePlan:
-		return len(*s)
-	case *[]WebApp:
-		return len(*s)
-	case *[]ApplicationSecurityGroup:
-		return len(*s)
-	case *[]StorageAccount:
-		return len(*s)
-	case *[]KeyVault:
-		return len(*s)
-	case *[]ContainerRegistry:
-		return len(*s)
-	case *[]ManagedIdentity:
-		return len(*s)
-	case *[]Disk:
-		return len(*s)
-	case *[]Snapshot:
-		return len(*s)
-	case *[]ApplicationInsights:
-		return len(*s)
-	case *[]LogAnalyticsWorkspace:
-		return len(*s)
-	case *[]RecoveryServicesVault:
-		return len(*s)
-	case *[]BackupVault:
-		return len(*s)
-	case *[]SQLServer:
-		return len(*s)
-	case *[]PostgreSQLServer:
-		return len(*s)
-	case *[]MySQLServer:
-		return len(*s)
-	case *[]CosmosAccount:
-		return len(*s)
-	case *[]RedisCache:
-		return len(*s)
-	case *[]AKSCluster:
-		return len(*s)
-	case *[]ContainerAppEnvironment:
-		return len(*s)
-	case *[]ContainerApp:
-		return len(*s)
-	case *[]ContainerGroup:
-		return len(*s)
-	case *[]ServiceBusNamespace:
-		return len(*s)
-	case *[]EventHubsNamespace:
-		return len(*s)
-	case *[]APIMService:
-		return len(*s)
-	case *[]FrontDoorProfile:
-		return len(*s)
-	case *[]MetricAlert:
-		return len(*s)
-	case *[]ActionGroup:
-		return len(*s)
-	case *[]MGEntity:
-		return len(*s)
-	case *[]BastionHost:
-		return len(*s)
-	case *[]TrafficManagerProfile:
-		return len(*s)
-	case *[]DNSPrivateResolver:
-		return len(*s)
-	case *[]DNSForwardingRuleset:
-		return len(*s)
-	default:
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() || rv.Elem().Kind() != reflect.Slice {
 		return 0
 	}
+	return rv.Elem().Len()
 }
 
 // diagSettingsSupported returns true for ARM resource types that
