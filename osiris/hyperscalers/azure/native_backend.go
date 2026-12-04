@@ -59,6 +59,17 @@ type nativeOp struct {
 	apiVersion string
 	// keep, when set, selects the items the az command returns.
 	keep func(obj map[string]any) bool
+	// unshaped marks commands whose az output is the ARM object as
+	// returned, "properties" included (no [azShape]).
+	unshaped bool
+}
+
+// subscriptionPath returns a subscription-level collection path; rel
+// starts after /subscriptions/{id}.
+func subscriptionPath(rel string) func(string, map[string]string) string {
+	return func(sub string, _ map[string]string) string {
+		return "/subscriptions/" + sub + rel
+	}
 }
 
 func subPath(collection string) func(string, map[string]string) string {
@@ -80,8 +91,18 @@ func childPath(parentFlag, parent, child string) func(string, map[string]string)
 	}
 }
 
-// nativeOps is the migrated network slice.
+// API versions of the subscription context lists, as the Azure CLI
+// sends them for az group list and az lock list (measured with
+// az --debug).
+const (
+	resourceGroupsAPIVersion = "2024-11-01"
+	locksAPIVersion          = "2016-09-01"
+)
+
+// nativeOps are the migrated az commands.
 var nativeOps = []nativeOp{
+	{words: "group list", path: subscriptionPath("/resourcegroups"), apiVersion: resourceGroupsAPIVersion, unshaped: true},
+	{words: "lock list", path: subscriptionPath("/providers/Microsoft.Authorization/locks"), apiVersion: locksAPIVersion},
 	{words: "network nic list", path: subPath("networkInterfaces"), apiVersion: "2023-11-01"},
 	{words: "network nsg list", path: subPath("networkSecurityGroups"), apiVersion: "2022-01-01"},
 	{words: "network asg list", path: subPath("applicationSecurityGroups"), apiVersion: "2021-08-01"},
@@ -207,6 +228,10 @@ type nativeBackend struct {
 	arm    *armTransport
 	logger *slog.Logger
 
+	// dir is the subscription and tenant context, shared by every
+	// backend of a process (see native_account.go).
+	dir *subscriptionDirectory
+
 	mu     sync.Mutex
 	stats  map[string]*nativeStat
 	azLeft map[string]int // az command families still served by the CLI
@@ -216,6 +241,9 @@ var (
 	nativeCredOnce sync.Once
 	nativeCred     azcore.TokenCredential
 	nativeCredErr  error
+	nativeHome     *armTransport
+	nativeWho      string // principal the native path signs in as, for the log
+	nativeDir      *subscriptionDirectory
 )
 
 // newNativeBackendFromEnv returns the hybrid backend when
@@ -235,13 +263,46 @@ func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
 	if nativeCredErr != nil {
 		return nil, fmt.Errorf("native authentication (%s): %w", envAuth, nativeCredErr)
 	}
-	t, err := newARMTransport(nativeCred, nil)
-	if err != nil {
-		return nil, err
+	if nativeHome == nil {
+		t, err := newARMTransport(nativeCred, nil)
+		if err != nil {
+			return nil, err
+		}
+		nativeHome = t
+		nativeDir = &subscriptionDirectory{forTenant: tenantTransports(nativeCred, t)}
+	}
+	if nativeWho == "" {
+		nativeWho = signedInAs(context.Background(), nativeCred)
 	}
 	logger.Warn("development hybrid acquisition enabled: migrated commands use native ARM, the rest the Azure CLI",
-		"auth", effectiveAuthMethod(envLookup(envAuth)), "native_commands", len(nativeOps))
-	return newNativeBackend(t, logger), nil
+		"auth", effectiveAuthMethod(envLookup(envAuth)), "signed_in_as", nativeWho, "native_commands", len(nativeOps))
+	n := newNativeBackend(nativeHome, logger)
+	n.dir = nativeDir
+	return n, nil
+}
+
+// tenantTransports returns a transport factory: home for the
+// credential own tenant and one cached transport per other tenant.
+func tenantTransports(cred azcore.TokenCredential, home *armTransport) func(string) (*armTransport, error) {
+	var mu sync.Mutex
+	byTenant := map[string]*armTransport{}
+	return func(tenant string) (*armTransport, error) {
+		if tenant == "" {
+			return home, nil
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		key := strings.ToLower(tenant)
+		if t, ok := byTenant[key]; ok {
+			return t, nil
+		}
+		t, err := newARMTransport(tenantCredential{cred: cred, tenant: tenant}, nil)
+		if err != nil {
+			return nil, err
+		}
+		byTenant[key] = t
+		return t, nil
+	}
 }
 
 // effectiveAuthMethod names the sign-in the native path uses, for the
@@ -258,8 +319,11 @@ func effectiveAuthMethod(method string) string {
 	return m
 }
 
+// newNativeBackend returns a backend on transport t whose directory
+// uses t for every tenant (tests replace dir.forTenant).
 func newNativeBackend(t *armTransport, logger *slog.Logger) *nativeBackend {
-	return &nativeBackend{arm: t, logger: logger, stats: map[string]*nativeStat{}, azLeft: map[string]int{}}
+	return &nativeBackend{arm: t, logger: logger, stats: map[string]*nativeStat{}, azLeft: map[string]int{},
+		dir: &subscriptionDirectory{forTenant: func(string) (*armTransport, error) { return t, nil }}}
 }
 
 // serve answers command when it is migrated. It returns the az-shaped
@@ -295,10 +359,15 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		}
 		items = kept
 	}
+	if items == nil {
+		items = []json.RawMessage{}
+	}
 	if wire, err = json.Marshal(items); err != nil {
 		return nil, nil, true, err
 	}
-	if shaped, err = azShape(items); err != nil {
+	if op.unshaped {
+		shaped = wire
+	} else if shaped, err = azShape(items); err != nil {
 		return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
 	}
 	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,
@@ -306,20 +375,55 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	return shaped, wire, true, nil
 }
 
-// serveREST answers an "az rest --method GET --url <ARM path>" call
-// for the Route Server IP configuration child list, returning the
-// merged {"value": [...]} body of every page.
+// restRoutes are the ARM GET paths that az rest calls read, by the
+// family they are counted under. A path outside them is left to the
+// Azure CLI.
+var restRoutes = []struct {
+	family string
+	match  func(segments []string) bool
+}{
+	{"rest tenants", func(p []string) bool { return len(p) == 1 && strings.EqualFold(p[0], "tenants") }},
+	{"rest resources", func(p []string) bool {
+		return len(p) == 3 && strings.EqualFold(p[0], "subscriptions") && strings.EqualFold(p[2], "resources")
+	}},
+	{"rest sql databases", providerChild("microsoft.sql", "servers", "databases")},
+	{"rest aks agentPools", providerChild("microsoft.containerservice", "managedclusters", "agentpools")},
+	{"rest virtualHubs/ipConfigurations", providerChild("microsoft.network", "virtualhubs", "ipconfigurations")},
+}
+
+// providerChild matches
+// /subscriptions/{s}/resourceGroups/{g}/providers/{ns}/{parent}/{name}/{child}.
+func providerChild(ns, parent, child string) func([]string) bool {
+	return func(p []string) bool {
+		return len(p) == 9 && strings.EqualFold(p[0], "subscriptions") && strings.EqualFold(p[2], "resourcegroups") &&
+			strings.EqualFold(p[4], "providers") && strings.EqualFold(p[5], ns) &&
+			strings.EqualFold(p[6], parent) && strings.EqualFold(p[8], child)
+	}
+}
+
+// serveREST answers an "az rest --method GET --url <ARM path>" call for
+// a path in [restRoutes], returning the merged {"value": [...]} body of
+// every page (so the caller's own nextLink loop ends after one call).
 func (n *nativeBackend) serveREST(args []string) ([]byte, bool, error) {
 	if n == nil || len(args) != 5 || args[0] != "rest" || args[1] != "--method" ||
 		!strings.EqualFold(args[2], "GET") || args[3] != "--url" {
 		return nil, false, nil
 	}
 	u, err := url.Parse(args[4])
-	if err != nil || u.IsAbs() || !strings.Contains(strings.ToLower(u.Path), "/providers/microsoft.network/virtualhubs/") ||
-		!strings.HasSuffix(strings.ToLower(u.Path), "/ipconfigurations") {
+	if err != nil || u.IsAbs() || !strings.HasPrefix(u.Path, "/") {
 		return nil, false, nil
 	}
-	const family = "rest virtualHubs/ipConfigurations"
+	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
+	family := ""
+	for _, r := range restRoutes {
+		if r.match(segments) {
+			family = r.family
+			break
+		}
+	}
+	if family == "" {
+		return nil, false, nil
+	}
 	items, pages, err := n.arm.list(context.Background(), args[4], "")
 	n.record(family, pages, len(items), err)
 	if err != nil {

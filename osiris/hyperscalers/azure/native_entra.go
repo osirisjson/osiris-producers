@@ -46,6 +46,7 @@ import (
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore/cloud"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 )
 
@@ -122,7 +123,8 @@ func (r tokenResponse) expiry(now time.Time) time.Time {
 	return now.Add(time.Hour)
 }
 
-// tokenCache keeps one token per scope set.
+// tokenCache keeps one token per tenant and scope set, the tenant is
+// "" for the credential's own tenant.
 type tokenCache struct {
 	mu     sync.Mutex
 	tokens map[string]azcore.AccessToken
@@ -135,9 +137,9 @@ func scopeKey(scopes []string) string {
 	return strings.Join(s, " ")
 }
 
-// get returns a cached token for scopes or calls fetch for a new one.
-// Concurrent callers for the same scopes wait for one fetch.
-func (c *tokenCache) get(scopes []string, fetch func() (azcore.AccessToken, error)) (azcore.AccessToken, error) {
+// get returns a cached token for tenant and scopes or calls fetch for
+// a new one. Concurrent callers wait for one fetch.
+func (c *tokenCache) get(tenant string, scopes []string, fetch func() (azcore.AccessToken, error)) (azcore.AccessToken, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.tokens == nil {
@@ -147,7 +149,7 @@ func (c *tokenCache) get(scopes []string, fetch func() (azcore.AccessToken, erro
 	if c.now != nil {
 		now = c.now
 	}
-	key := scopeKey(scopes)
+	key := strings.ToLower(tenant) + "|" + scopeKey(scopes)
 	if t, ok := c.tokens[key]; ok && now().Add(tokenRenewBefore).Before(t.ExpiresOn) {
 		return t, nil
 	}
@@ -213,9 +215,73 @@ func (e entraClient) send(req *http.Request) (tokenResponse, error) {
 	return tr, nil
 }
 
+// otherTenant returns the tenant a token request names when it differs
+// from home, else "" (the credential's own tenant).
+func otherTenant(requested, home string) string {
+	requested = strings.TrimSpace(requested)
+	if requested == "" || strings.EqualFold(requested, home) {
+		return ""
+	}
+	return requested
+}
+
 func accessToken(tr tokenResponse, now time.Time) azcore.AccessToken {
 	exp := tr.expiry(now)
 	return azcore.AccessToken{Token: tr.AccessToken, ExpiresOn: exp, RefreshOn: exp.Add(-tokenRenewBefore)}
+}
+
+// armTokenScope is the scope the ARM pipeline requests (public cloud).
+var armTokenScope = cloud.AzurePublic.Services[cloud.ResourceManager].Audience + "/.default"
+
+// tokenIdentity returns, for display only, the principal and tenant
+// an access token was issued to: the user name for a user, the
+// application ID for a service principal or managed identity. The
+// token is not validated it is the one Entra ID just returned.
+func tokenIdentity(token string) (who, tenant string) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return "", ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return "", ""
+	}
+	var c struct {
+		UPN               string `json:"upn"`
+		UniqueName        string `json:"unique_name"`
+		PreferredUsername string `json:"preferred_username"`
+		AppID             string `json:"appid"`
+		TenantID          string `json:"tid"`
+	}
+	if json.Unmarshal(payload, &c) != nil {
+		return "", ""
+	}
+	for _, v := range []string{c.UPN, c.PreferredUsername, c.UniqueName} {
+		if v != "" {
+			return v, c.TenantID
+		}
+	}
+	if c.AppID != "" {
+		return "application " + c.AppID, c.TenantID
+	}
+	return "", c.TenantID
+}
+
+// signedInAs describes the principal cred signs in as, or "" when no
+// token can be obtained (the first ARM call then reports the error).
+func signedInAs(ctx context.Context, cred azcore.TokenCredential) string {
+	tok, err := cred.GetToken(ctx, policy.TokenRequestOptions{Scopes: []string{armTokenScope}})
+	if err != nil {
+		return ""
+	}
+	who, tenant := tokenIdentity(tok.Token)
+	if who == "" {
+		return ""
+	}
+	if tenant != "" {
+		who += " (tenant " + tenant + ")"
+	}
+	return who
 }
 
 // clientCredential implements the client credentials grant with a
@@ -229,8 +295,15 @@ type clientCredential struct {
 }
 
 // GetToken implements azcore.TokenCredential.
+// A request for another tenant (opts.TenantID) uses that tenant token
+// endpoint, which succeeds only where the application is registered.
 func (c *clientCredential) GetToken(ctx context.Context, opts policy.TokenRequestOptions) (azcore.AccessToken, error) {
-	return c.cache.get(opts.Scopes, func() (azcore.AccessToken, error) {
+	tenant := otherTenant(opts.TenantID, c.entra.tenant)
+	entra := c.entra
+	if tenant != "" {
+		entra.tenant = tenant
+	}
+	return c.cache.get(tenant, opts.Scopes, func() (azcore.AccessToken, error) {
 		form := url.Values{
 			"grant_type": {"client_credentials"},
 			"client_id":  {c.clientID},
@@ -240,7 +313,7 @@ func (c *clientCredential) GetToken(ctx context.Context, opts policy.TokenReques
 			return azcore.AccessToken{}, &AuthError{Method: c.entra.method, Err: err}
 		}
 		now := time.Now()
-		tr, err := c.entra.post(ctx, "token", form)
+		tr, err := entra.post(ctx, "token", form)
 		if err != nil {
 			return azcore.AccessToken{}, err
 		}
@@ -413,7 +486,10 @@ func (m *managedIdentityCredential) GetToken(ctx context.Context, opts policy.To
 	if len(opts.Scopes) != 1 {
 		return azcore.AccessToken{}, &AuthError{Method: authManagedIdentity, Err: errors.New("managed identity takes exactly one scope")}
 	}
-	return m.cache.get(opts.Scopes, func() (azcore.AccessToken, error) {
+	if strings.TrimSpace(opts.TenantID) != "" {
+		return azcore.AccessToken{}, &AuthError{Method: authManagedIdentity, Err: errors.New("managed identity has tokens for its own tenant only")}
+	}
+	return m.cache.get("", opts.Scopes, func() (azcore.AccessToken, error) {
 		q := url.Values{"resource": {strings.TrimSuffix(opts.Scopes[0], "/.default")}}
 		if m.header != "" {
 			q.Set("api-version", "2019-08-01")
@@ -481,9 +557,17 @@ func newInteractiveCredential(method, tenant, clientID string, flow interactiveF
 		store: store, canPrompt: canPrompt}
 }
 
-// GetToken implements azcore.TokenCredential.
+// GetToken implements azcore.TokenCredential. A request for another
+// tenant the user belongs to (opts.TenantID) redeems the saved refresh
+// token at that tenant and never prompts: a tenant that needs its own
+// interactive sign-in (for example multifactor authentication) fails.
 func (c *interactiveCredential) GetToken(ctx context.Context, opts policy.TokenRequestOptions) (azcore.AccessToken, error) {
-	return c.cache.get(opts.Scopes, func() (azcore.AccessToken, error) {
+	if tenant := otherTenant(opts.TenantID, c.entra.tenant); tenant != "" {
+		return c.cache.get(tenant, opts.Scopes, func() (azcore.AccessToken, error) {
+			return c.tenantToken(ctx, tenant, opts.Scopes)
+		})
+	}
+	return c.cache.get("", opts.Scopes, func() (azcore.AccessToken, error) {
 		scope := strings.Join(append(append([]string(nil), opts.Scopes...), "offline_access"), " ")
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -517,6 +601,34 @@ func (c *interactiveCredential) GetToken(ctx context.Context, opts policy.TokenR
 		c.keep(tr)
 		return accessToken(tr, now), nil
 	})
+}
+
+// tenantToken redeems the refresh token for scopes in tenant.
+func (c *interactiveCredential) tenantToken(ctx context.Context, tenant string, scopes []string) (azcore.AccessToken, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.loaded && c.store != nil {
+		c.loaded = true
+		if s, err := c.store.load(); err == nil && s.ClientID == c.clientID {
+			c.refresh = s.RefreshToken
+		}
+	}
+	if c.refresh == "" {
+		return azcore.AccessToken{}, &AuthError{Method: c.entra.method, Code: "not_signed_in",
+			Description: "no valid sign-in please run: osirisjson-producer azure login"}
+	}
+	entra := c.entra
+	entra.tenant = tenant
+	now := time.Now()
+	tr, err := entra.post(ctx, "token", url.Values{
+		"grant_type": {"refresh_token"}, "client_id": {c.clientID},
+		"refresh_token": {c.refresh}, "scope": {strings.Join(append(append([]string(nil), scopes...), "offline_access"), " ")},
+	})
+	if err != nil {
+		return azcore.AccessToken{}, err
+	}
+	c.keep(tr)
+	return accessToken(tr, now), nil
 }
 
 // keep records a rotated refresh token in memory and in the store.

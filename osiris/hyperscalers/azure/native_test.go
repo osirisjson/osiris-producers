@@ -307,21 +307,44 @@ func TestHybridQueryInto(t *testing.T) {
 }
 
 func TestHybridServeREST(t *testing.T) {
+	var paths []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("api-version") != routeServerIPConfigAPIVersion {
-			t.Errorf("api-version from the URL not kept: %q", r.URL.RawQuery)
-		}
-		io.WriteString(w, `{"value":[{"name":"ipconfig1","properties":{"privateIPAddress":"192.0.2.70"}}]}`)
+		paths = append(paths, r.URL.Path+"?"+r.URL.Query().Get("api-version"))
+		io.WriteString(w, `{"value":[{"name":"LAB-ITEM","properties":{"privateIPAddress":"192.0.2.70"}}]}`)
 	}))
 	defer srv.Close()
 	n := newNativeBackend(testTransport(t, srv), quietLogger())
-	u := "/subscriptions/00000000-0000-1000-8000-000000000001/resourceGroups/LAB-RG/providers/Microsoft.Network/virtualHubs/LAB-ARS/ipConfigurations?api-version=" + routeServerIPConfigAPIVersion
-	out, ok, err := n.serveREST([]string{"rest", "--method", "GET", "--url", u})
-	if err != nil || !ok || !strings.Contains(string(out), "192.0.2.70") {
-		t.Fatalf("serveREST: ok=%v err=%v out=%s", ok, err, out)
+	rg := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
+	served := []struct{ family, url string }{
+		{"rest tenants", "/tenants?api-version=2022-12-01"},
+		{"rest resources", "/subscriptions/" + nativeTestSub + "/resources?api-version=2021-04-01&$expand=createdTime,changedTime,provisioningState"},
+		{"rest sql databases", rg + "Microsoft.Sql/servers/LAB-SQL/databases?api-version=2023-08-01&$expand=createdTime"},
+		{"rest aks agentPools", rg + "Microsoft.ContainerService/managedClusters/LAB-AKS/agentPools?api-version=2024-09-01"},
+		{"rest virtualHubs/ipConfigurations", rg + "Microsoft.Network/virtualHubs/LAB-ARS/ipConfigurations?api-version=" + routeServerIPConfigAPIVersion},
 	}
-	if _, ok, _ := n.serveREST([]string{"rest", "--method", "GET", "--url", "/tenants?api-version=2022-12-01"}); ok {
-		t.Error("only Route Server IP configurations are migrated")
+	for _, c := range served {
+		out, ok, err := n.serveREST([]string{"rest", "--method", "GET", "--url", c.url})
+		if err != nil || !ok || !strings.Contains(string(out), `"value":[`) || !strings.Contains(string(out), "192.0.2.70") {
+			t.Errorf("%s: ok=%v err=%v out=%s", c.family, ok, err, out)
+		}
+		if s := n.stats[c.family]; s == nil || s.calls != 1 {
+			t.Errorf("%s not counted: %+v", c.family, s)
+		}
+	}
+	for i, p := range paths {
+		u, _ := url.Parse(served[i].url)
+		if want := u.Path + "?" + u.Query().Get("api-version"); p != want {
+			t.Errorf("request %d: %s, want %s (path and api-version kept)", i, p, want)
+		}
+	}
+	for _, args := range [][]string{
+		{"rest", "--method", "GET", "--url", "/providers/Microsoft.Management/getEntities?api-version=2020-05-01"},
+		{"rest", "--method", "POST", "--url", "/tenants?api-version=2022-12-01"},
+		{"rest", "--method", "GET", "--url", "https://management.example.com/tenants?api-version=2022-12-01"},
+	} {
+		if _, ok, _ := n.serveREST(args); ok {
+			t.Errorf("served %v only listed ARM GET paths are migrated", args)
+		}
 	}
 }
 
