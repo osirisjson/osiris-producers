@@ -436,6 +436,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 
 	// Build groups.
 	subGroup := TransformSubscriptionGroup(sub)
+	subGroup.Tags = subscriptionGroupTags(sub.Tags, p.cfg.Purpose)
 
 	// Management group hierarchy (tenant-scoped, best-effort).
 	// Finds the ancestor MG chain for this subscription, creates
