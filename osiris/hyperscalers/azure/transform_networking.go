@@ -1813,6 +1813,14 @@ func transformNSGRules(rules []NSGSecurityRule) []map[string]any {
 		} else if len(rule.DestinationAddressPrefixes) > 0 {
 			entry["destination_address_prefixes"] = rule.DestinationAddressPrefixes
 		}
+		// A rule can name application security groups instead of
+		// address prefixes, then they are its source or destination.
+		if ids := armRefIDs(rule.SourceApplicationSecurityGroups); len(ids) > 0 {
+			entry["source_application_security_groups"] = ids
+		}
+		if ids := armRefIDs(rule.DestinationApplicationSecurityGroups); len(ids) > 0 {
+			entry["destination_application_security_groups"] = ids
+		}
 		out = append(out, entry)
 	}
 	return out
