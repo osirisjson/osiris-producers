@@ -8,6 +8,7 @@
 package azure
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -3078,5 +3079,26 @@ func TestTransformVNetPeeringsOrderIndependent(t *testing.T) {
 	}
 	if a[0].Name != "LAB-HUB-TO-SPOKE" {
 		t.Errorf("want the lowest ARM ID side, got %q", a[0].Name)
+	}
+}
+
+// TestStorageIPRulesFromCLIOutput decodes the storage firewall IP rules
+// as the Azure CLI prints them ("ipAddressOrRange") and as ARM returns
+// them ("value"), both reach network_acls.ip_ranges.
+func TestStorageIPRulesFromCLIOutput(t *testing.T) {
+	for _, field := range []string{"ipAddressOrRange", "value"} {
+		js := `[{"id":"/subscriptions/00000000-0000-1000-8000-000000000001/resourceGroups/LAB-RG/providers/Microsoft.Storage/storageAccounts/labstorage01",` +
+			`"name":"labstorage01","networkRuleSet":{"defaultAction":"Deny","ipRules":[{"` + field + `":"203.0.113.0/24","action":"Allow"}]}}]`
+		var accounts []StorageAccount
+		if err := json.Unmarshal([]byte(js), &accounts); err != nil {
+			t.Fatal(err)
+		}
+		res, _ := TransformStorageAccounts(accounts, SubscriptionInfo{SubscriptionID: "00000000-0000-1000-8000-000000000001"})
+		ext, _ := res[0].Extensions[extensionNamespace].(map[string]any)
+		acls, _ := ext["network_acls"].(map[string]any)
+		ips, _ := acls["ip_ranges"].([]string)
+		if len(ips) != 1 || ips[0] != "203.0.113.0/24" {
+			t.Errorf("%s: ip_ranges %v (extensions %v)", field, ips, ext)
+		}
 	}
 }
