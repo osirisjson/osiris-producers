@@ -1,6 +1,7 @@
 // client_exec_test.go - Tests for the Azure CLI execution helpers of
 // the OSIRIS JSON Microsoft Azure producer: classification of az error
-// output as transient (retried) or permanent (returned at once).
+// output as transient (retried) or permanent (returned at once) and the
+// item count logged for each collected type.
 
 package azure
 
@@ -29,6 +30,31 @@ func TestIsTransientAZError(t *testing.T) {
 	for _, s := range permanent {
 		if isTransientAZError(s) {
 			t.Errorf("must not be retried: %q", s)
+		}
+	}
+}
+
+func TestSliceLenCountsEveryCollectedType(t *testing.T) {
+	mi := []SQLManagedInstance{{}, {}}
+	vm := []SQLVirtualMachine{{}, {}, {}}
+	vmss := []VMSS{{}}
+	var empty []LogicWorkflow
+	cases := []struct {
+		name string
+		v    any
+		want int
+	}{
+		{"SQL managed instances", &mi, 2},
+		{"SQL virtual machines", &vm, 3},
+		{"scale sets", &vmss, 1},
+		{"empty list", &empty, 0},
+		{"nil pointer", (*[]VMSS)(nil), 0},
+		{"not a pointer", mi, 0},
+		{"pointer to a non-slice", new(int), 0},
+	}
+	for _, c := range cases {
+		if got := sliceLen(c.v); got != c.want {
+			t.Errorf("%s: sliceLen = %d, want %d", c.name, got, c.want)
 		}
 	}
 }
