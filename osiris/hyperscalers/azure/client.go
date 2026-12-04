@@ -4692,6 +4692,9 @@ func (c *Client) execAZArgsNoSub(args []string) ([]byte, error) {
 	if out, ok, err := c.native.serveREST(args); ok {
 		return out, err
 	}
+	if out, ok, err := c.native.serveGraph(args, c.subscriptionGUID()); ok {
+		return out, err
+	}
 	all := make([]string, len(args), len(args)+2)
 	copy(all, args)
 	return c.runAZ(args[0], append(all, "--output", "json"), "executing Azure CLI (no-sub)")
@@ -4703,6 +4706,9 @@ func (c *Client) execAZArgsNoSub(args []string) ([]byte, error) {
 func (c *Client) ensureAZExtension(name string) error {
 	if c.azExec != nil {
 		return nil
+	}
+	if c.native != nil && name == "resource-graph" {
+		return nil // Resource Graph queries are answered natively.
 	}
 	return installAZExtension(name)
 }

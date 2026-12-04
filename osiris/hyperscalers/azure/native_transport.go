@@ -141,13 +141,33 @@ func (t *armTransport) checkNextLink(link string) (string, error) {
 
 // do performs one GET and returns the response body of a 200 response.
 func (t *armTransport) do(ctx context.Context, rawURL string) ([]byte, error) {
+	return t.send(ctx, http.MethodGet, rawURL, nil)
+}
+
+// post sends body as JSON to the ARM path with apiVersion and returns
+// the response body of a 200 response. It is used for read-only query
+// operations (Resource Graph), never to change a resource.
+func (t *armTransport) post(ctx context.Context, path, apiVersion string, body any) ([]byte, error) {
+	u, err := t.resolve(path, apiVersion)
+	if err != nil {
+		return nil, err
+	}
+	return t.send(ctx, http.MethodPost, u, body)
+}
+
+func (t *armTransport) send(ctx context.Context, method, rawURL string, body any) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, armRequestTimeout)
 	defer cancel()
-	req, err := runtime.NewRequest(ctx, http.MethodGet, rawURL)
+	req, err := runtime.NewRequest(ctx, method, rawURL)
 	if err != nil {
 		return nil, err
 	}
 	req.Raw().Header.Set("Accept", "application/json")
+	if body != nil {
+		if err := runtime.MarshalAsJSON(req, body); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := t.pipeline.Do(req)
 	if err != nil {
 		return nil, err
