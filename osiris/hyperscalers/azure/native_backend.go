@@ -68,6 +68,10 @@ type nativeOp struct {
 	// renames are the members the az command prints under its own
 	// name (see [keyRename]).
 	renames []keyRename
+	// nested marks commands from Azure CLI extensions that print the
+	// ARM object with "properties" nested and only add the top-level
+	// "resourceGroup".
+	nested bool
 }
 
 // storageAccountRenames are the Microsoft.Storage/storageAccounts
@@ -149,7 +153,18 @@ var nativeOps = []nativeOp{
 		renames: []keyRename{{"networkRuleSet.ipRules", "value", "ipAddressOrRange"}},
 	},
 	{words: "identity list", path: providerList("Microsoft.ManagedIdentity", "userAssignedIdentities"), apiVersion: "2025-05-31-preview"},
-
+	// Databases and containers.
+	{words: "sql server list", path: providerList("Microsoft.Sql", "servers"), apiVersion: "2024-11-01-preview"},
+	{words: "sql mi list", path: providerList("Microsoft.Sql", "managedInstances"), apiVersion: "2024-11-01-preview"},
+	{words: "sql vm list", path: providerList("Microsoft.SqlVirtualMachine", "sqlVirtualMachines"), apiVersion: "2022-08-01-preview"},
+	{words: "postgres flexible-server list", path: providerList("Microsoft.DBforPostgreSQL", "flexibleServers"), apiVersion: "2026-04-01-preview"},
+	{words: "mysql flexible-server list", path: providerList("Microsoft.DBforMySQL", "flexibleServers"), apiVersion: "2025-06-01-preview"},
+	{words: "cosmosdb list", path: providerList("Microsoft.DocumentDB", "databaseAccounts"), apiVersion: "2026-03-15"},
+	{words: "redis list", path: providerList("Microsoft.Cache", "redis"), apiVersion: "2024-11-01"},
+	{words: "aks list", path: providerList("Microsoft.ContainerService", "managedClusters"), apiVersion: "2026-05-01"},
+	{words: "containerapp env list", path: providerList("Microsoft.App", "managedEnvironments"), apiVersion: "2025-07-01", nested: true},
+	{words: "containerapp list", path: providerList("Microsoft.App", "containerApps"), apiVersion: "2025-07-01", nested: true},
+	{words: "container list", path: providerList("Microsoft.ContainerInstance", "containerGroups"), apiVersion: "2024-05-01-preview"},
 	{words: "group list", path: subscriptionPath("/resourcegroups"), apiVersion: resourceGroupsAPIVersion, unshaped: true},
 	{words: "lock list", path: subscriptionPath("/providers/Microsoft.Authorization/locks"), apiVersion: locksAPIVersion},
 	{words: "network nic list", path: subPath("networkInterfaces"), apiVersion: "2023-11-01"},
@@ -435,6 +450,10 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	}
 	if op.unshaped {
 		shaped = wire
+	} else if op.nested {
+		if shaped, err = withResourceGroup(items); err != nil {
+			return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+		}
 	} else if shaped, err = azShapeRenamed(items, op.renames); err != nil {
 		return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
 	}

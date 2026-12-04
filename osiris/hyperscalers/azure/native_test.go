@@ -163,7 +163,7 @@ func TestMatchNativeOp(t *testing.T) {
 		{"network vnet list", "", false},                                               // az form without -g stays on the CLI
 		{"network nic list --resource-group LAB-RG", "", false},                        // unexpected flag
 		{"network vnet list --resource-group LAB-A --resource-group LAB-B", "", false}, // repeated flag
-		{"aks list", "", false},
+		{"servicebus namespace list", "", false},
 		{"network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", "", false},
 	}
 	for _, tc := range cases {
@@ -297,11 +297,11 @@ func TestHybridQueryInto(t *testing.T) {
 		t.Errorf("route server filter: %+v", servers)
 	}
 
-	var clusters []AKSCluster
-	if err := c.queryInto("aks list", &clusters); err != nil {
+	var namespaces []map[string]any
+	if err := c.queryInto("servicebus namespace list", &namespaces); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "aks list") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "servicebus namespace list") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -1006,5 +1006,57 @@ func TestStorageAccountRenames(t *testing.T) {
 		sa[0].NetworkRuleSet.Bypass != "AzureServices" || len(sa[0].NetworkRuleSet.VirtualNetworkRules) != 1 ||
 		sa[0].NetworkRuleSet.VirtualNetworkRules[0].ID == "" {
 		t.Errorf("DTO decode: %+v %+v", sa[0], sa[0].NetworkRuleSet)
+	}
+}
+
+// TestHybridDataContainerRequests checks the requests of the migrated
+// database and container lists, and that the Container Apps commands
+// (an Azure CLI extension) keep "properties" nested and only gain the
+// top-level "resourceGroup".
+func TestHybridDataContainerRequests(t *testing.T) {
+	var got []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path+"?api-version="+r.URL.Query().Get("api-version"))
+		io.WriteString(w, `{"value":[{"id":"/subscriptions/`+nativeTestSub+`/resourceGroups/LAB-RG/providers/X/y/LAB-ITEM","name":"LAB-ITEM","properties":{"provisioningState":"Succeeded"}}]}`)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	c.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("az called: %v", args)
+		return nil, "", io.EOF
+	}
+	p := "/subscriptions/" + nativeTestSub + "/providers/"
+	tests := []struct {
+		command, want string
+		nested        bool
+	}{
+		{"sql server list", p + "Microsoft.Sql/servers?api-version=2024-11-01-preview", false},
+		{"sql mi list", p + "Microsoft.Sql/managedInstances?api-version=2024-11-01-preview", false},
+		{"sql vm list", p + "Microsoft.SqlVirtualMachine/sqlVirtualMachines?api-version=2022-08-01-preview", false},
+		{"postgres flexible-server list", p + "Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-04-01-preview", false},
+		{"mysql flexible-server list", p + "Microsoft.DBforMySQL/flexibleServers?api-version=2025-06-01-preview", false},
+		{"cosmosdb list", p + "Microsoft.DocumentDB/databaseAccounts?api-version=2026-03-15", false},
+		{"redis list", p + "Microsoft.Cache/redis?api-version=2024-11-01", false},
+		{"aks list", p + "Microsoft.ContainerService/managedClusters?api-version=2026-05-01", false},
+		{"containerapp env list", p + "Microsoft.App/managedEnvironments?api-version=2025-07-01", true},
+		{"containerapp list", p + "Microsoft.App/containerApps?api-version=2025-07-01", true},
+		{"container list", p + "Microsoft.ContainerInstance/containerGroups?api-version=2024-05-01-preview", false},
+	}
+	for _, tt := range tests {
+		got = nil
+		var items []map[string]any
+		if err := c.queryInto(tt.command, &items); err != nil {
+			t.Fatalf("%s: %v", tt.command, err)
+		}
+		if len(got) != 1 || got[0] != tt.want {
+			t.Errorf("%s requests %v, want %s", tt.command, got, tt.want)
+		}
+		_, hasProps := items[0]["properties"]
+		if len(items) != 1 || items[0]["resourceGroup"] != "LAB-RG" || hasProps != tt.nested ||
+			(!tt.nested && items[0]["provisioningState"] != "Succeeded") {
+			t.Errorf("%s shape (nested=%v): %v", tt.command, tt.nested, items)
+		}
 	}
 }

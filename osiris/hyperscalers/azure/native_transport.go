@@ -263,6 +263,38 @@ func flattenARM(v any, top bool) any {
 	return v
 }
 
+// withResourceGroup returns items as a JSON array with "resourceGroup"
+// added to each top-level object, taken from its ARM ID, the shape of
+// Azure CLI extensions that print the ARM object otherwise unchanged.
+func withResourceGroup(items []json.RawMessage) ([]byte, error) {
+	out := make([]any, 0, len(items))
+	for _, it := range items {
+		dec := json.NewDecoder(bytes.NewReader(it))
+		dec.UseNumber()
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			return nil, err
+		}
+		if m, ok := v.(map[string]any); ok {
+			if _, has := m["resourceGroup"]; !has {
+				if id, ok := m["id"].(string); ok {
+					if rg := armResourceGroup(id); rg != "" {
+						m["resourceGroup"] = rg
+					}
+				}
+			}
+		}
+		out = append(out, v)
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(out); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSpace(buf.Bytes()), nil
+}
+
 // renameAt renames member from to in every object reached by the
 // dot-separated parent path below v, arrays on the way are crossed.
 // A member already named to is kept.
