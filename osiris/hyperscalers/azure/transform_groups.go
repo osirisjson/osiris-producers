@@ -43,6 +43,17 @@ func TransformResourceGroupResources(rgs []ResourceGroup, sub SubscriptionInfo) 
 }
 
 // OSIRIS JSON Group transforms
+
+// subscriptionGroupTags returns the subscription's own tags for the
+// subscription group at --purpose audit and nil otherwise: they often
+// name people (billing, financial and technical contacts).
+func subscriptionGroupTags(tags map[string]string, purpose string) map[string]string {
+	if purpose != "audit" || len(tags) == 0 {
+		return nil
+	}
+	return tags
+}
+
 // TransformSubscriptionGroup creates an OSIRIS JSON group for
 // the subscription.
 func TransformSubscriptionGroup(sub SubscriptionInfo) sdk.Group {

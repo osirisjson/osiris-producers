@@ -310,3 +310,18 @@ func TestResolveTenantName(t *testing.T) {
 		}
 	}
 }
+
+func TestSubscriptionGroupTagsAuditOnly(t *testing.T) {
+	tags := map[string]string{"technical owner": "LAB-TEAM", "cost center": "TST0000001"}
+	if got := subscriptionGroupTags(tags, "audit"); len(got) != 2 {
+		t.Errorf("audit keeps subscription tags: %v", got)
+	}
+	for _, p := range []string{"documentation", ""} {
+		if got := subscriptionGroupTags(tags, p); got != nil {
+			t.Errorf("purpose %q emits subscription tags: %v", p, got)
+		}
+	}
+	if got := subscriptionGroupTags(nil, "audit"); got != nil {
+		t.Errorf("no tags: %v", got)
+	}
+}
