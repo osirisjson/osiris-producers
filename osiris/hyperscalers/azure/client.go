@@ -3218,6 +3218,17 @@ func resolveAZPath() (string, error) {
 // subscriptions. If tenantFilter is non-empty, only subscriptions
 // in that tenant are returned.
 func discoverSubscriptions(tenantFilter string) ([]SubscriptionTarget, error) {
+	native, err := newNativeBackendFromEnv(defaultLogger())
+	if err != nil {
+		return nil, err
+	}
+	if native != nil {
+		subs, err := native.subscriptionStates()
+		if err != nil {
+			return nil, err
+		}
+		return selectSubscriptions(subs, tenantFilter)
+	}
 	azPath, err := resolveAZPath()
 	if err != nil {
 		return nil, fmt.Errorf("Azure CLI (az) not found in PATH: %w", err)
@@ -3241,8 +3252,18 @@ func discoverSubscriptions(tenantFilter string) ([]SubscriptionTarget, error) {
 		return nil, fmt.Errorf("parsing account list: %w", err)
 	}
 
+	subs := make([]armSubscription, len(accounts))
+	for i, a := range accounts {
+		subs[i] = armSubscription{SubscriptionID: a.ID, DisplayName: a.Name, TenantID: a.TenantID, State: a.State}
+	}
+	return selectSubscriptions(subs, tenantFilter)
+}
+
+// selectSubscriptions keeps the enabled subscriptions, of tenantFilter
+// when it is set.
+func selectSubscriptions(subs []armSubscription, tenantFilter string) ([]SubscriptionTarget, error) {
 	var targets []SubscriptionTarget
-	for _, a := range accounts {
+	for _, a := range subs {
 		if a.State != "Enabled" {
 			continue
 		}
@@ -3250,8 +3271,8 @@ func discoverSubscriptions(tenantFilter string) ([]SubscriptionTarget, error) {
 			continue
 		}
 		targets = append(targets, SubscriptionTarget{
-			SubscriptionID:   a.ID,
-			SubscriptionName: a.Name,
+			SubscriptionID:   a.SubscriptionID,
+			SubscriptionName: a.DisplayName,
 			TenantID:         a.TenantID,
 		})
 	}
@@ -4411,6 +4432,14 @@ func (c *Client) collectExpressRoutePeerings(circuits []ExpressRouteCircuit) {
 
 // fetchSubscription gets the subscription metadata.
 func (c *Client) fetchSubscription() (SubscriptionInfo, error) {
+	if c.native != nil {
+		sub, err := c.native.account(c.subscriptionID)
+		if err != nil {
+			return SubscriptionInfo{}, err
+		}
+		sub.TenantDisplayName = c.resolveTenantName(sub.TenantID, sub.TenantDisplayName)
+		return sub, nil
+	}
 	out, err := c.execAZ("account show")
 	if err != nil {
 		return SubscriptionInfo{}, err
@@ -4436,10 +4465,16 @@ type AccessibleSubscription struct {
 // account can see in every tenant (az account list --all, read-only).
 // It is optional: on failure the list is empty and the reason is logged.
 func (c *Client) collectAccessibleSubscriptions() []AccessibleSubscription {
-	out, err := c.execAZArgsNoSub([]string{"account", "list", "--all"})
 	var subs []AccessibleSubscription
-	if err == nil {
-		err = json.Unmarshal(out, &subs)
+	var err error
+	if c.native != nil {
+		subs, err = c.native.accounts()
+	} else {
+		var out []byte
+		out, err = c.execAZArgsNoSub([]string{"account", "list", "--all"})
+		if err == nil {
+			err = json.Unmarshal(out, &subs)
+		}
 	}
 	if err != nil {
 		c.logger.Info("accessible subscriptions not available", "error", err)

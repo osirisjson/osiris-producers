@@ -338,6 +338,9 @@ func runLogin(args []string) error {
 	if cred.entra.tenant != "organizations" {
 		where = "tenant " + cred.entra.tenant
 	}
+	if who := signedInAs(context.Background(), cred); who != "" {
+		fmt.Fprintf(os.Stderr, "Signed in as %s.\n", who)
+	}
 	fmt.Fprintf(os.Stderr, "Signed in (%s). %d subscription(s) visible. Sign-in saved to %s\n",
 		where, len(subs), store.path)
 	return nil
