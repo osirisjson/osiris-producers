@@ -1218,10 +1218,31 @@ type azStorageNetworkRuleSet struct {
 	IPRules             []azStorageIPRule   `json:"ipRules"`
 	VirtualNetworkRules []azStorageVNetRule `json:"virtualNetworkRules"`
 }
+
+// azStorageIPRule is one storage firewall IP rule. The Azure CLI prints
+// the address as "ipAddressOrRange" and ARM as "value", both are read.
 type azStorageIPRule struct {
 	Value  string `json:"value"`
 	Action string `json:"action"`
 }
+
+// UnmarshalJSON reads the address under either name.
+func (r *azStorageIPRule) UnmarshalJSON(b []byte) error {
+	var v struct {
+		Value            string `json:"value"`
+		IPAddressOrRange string `json:"ipAddressOrRange"`
+		Action           string `json:"action"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	r.Value, r.Action = v.Value, v.Action
+	if r.Value == "" {
+		r.Value = v.IPAddressOrRange
+	}
+	return nil
+}
+
 type azStorageVNetRule struct {
 	ID string `json:"virtualNetworkResourceId"`
 }
