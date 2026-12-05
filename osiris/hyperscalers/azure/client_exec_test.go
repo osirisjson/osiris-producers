@@ -1,11 +1,16 @@
 // client_exec_test.go - Tests for the Azure CLI execution helpers of
 // the OSIRIS JSON Microsoft Azure producer: classification of az error
-// output as transient (retried) or permanent (returned at once) and the
-// item count logged for each collected type.
+// output as transient (retried) or permanent (returned at once), the
+// item count logged for each collected type and the flags of the ACR
+// replication read.
 
 package azure
 
-import "testing"
+import (
+	"errors"
+	"strings"
+	"testing"
+)
 
 func TestIsTransientAZError(t *testing.T) {
 	transient := []string{
@@ -56,5 +61,28 @@ func TestSliceLenCountsEveryCollectedType(t *testing.T) {
 		if got := sliceLen(c.v); got != c.want {
 			t.Errorf("%s: sliceLen = %d, want %d", c.name, got, c.want)
 		}
+	}
+}
+
+func TestACRReplicationsNameTheRegistry(t *testing.T) {
+	reg := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/Microsoft.ContainerRegistry/registries/labacr01"
+	var sent []string
+	c := NewClient(nativeTestSub, quietLogger())
+	c.azExec = func(args []string) ([]byte, string, error) {
+		line := strings.Join(args, " ")
+		sent = append(sent, line)
+		if !strings.Contains(line, "--registry labacr01") {
+			return nil, "ERROR: the following arguments are required: --registry/-r", errors.New("exit status 2")
+		}
+		return []byte(`[{"id":"` + reg + `/replications/westeurope","name":"westeurope","location":"westeurope","provisioningState":"Succeeded"},` +
+			`{"id":"` + reg + `/replications/northeurope","name":"northeurope","location":"northeurope","provisioningState":"Succeeded","zoneRedundancy":"Enabled"}]`), "", nil
+	}
+	regs := []ContainerRegistry{{ID: reg, Name: "labacr01", ResourceGroup: "LAB-RG", Location: "westeurope"}}
+	c.collectACRReplications(regs)
+	if len(sent) != 1 || !strings.HasPrefix(sent[0], "acr replication list --registry labacr01 --resource-group LAB-RG") {
+		t.Fatalf("az commands: %q", sent)
+	}
+	if len(regs[0].Replications) != 1 || regs[0].Replications[0].Location != "northeurope" {
+		t.Errorf("replications outside the home region: %+v", regs[0].Replications)
 	}
 }
