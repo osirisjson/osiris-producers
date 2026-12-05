@@ -4250,7 +4250,7 @@ func (c *Client) collectACRReplications(registries []ContainerRegistry) {
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			cmd := fmt.Sprintf("acr replication list --name %s --resource-group %s", registries[i].Name, registries[i].ResourceGroup)
+			cmd := fmt.Sprintf("acr replication list --registry %s --resource-group %s", registries[i].Name, registries[i].ResourceGroup)
 			var repls []ACRReplication
 			if err := c.queryInto(cmd, &repls); err != nil {
 				c.logger.Debug("failed to list ACR replications", "registry", registries[i].Name, "error", err)
@@ -4366,7 +4366,7 @@ func (c *Client) collectAppServiceSlots(data *SubscriptionData) {
 			defer wg.Done()
 			defer func() { <-sem }()
 			var slots []AppServiceSlot
-			cmd := fmt.Sprintf("webapp deployment slot list -n %s -g %s", app.Name, app.ResourceGroup)
+			cmd := fmt.Sprintf("webapp deployment slot list --name %s --resource-group %s", app.Name, app.ResourceGroup)
 			if err := c.queryInto(cmd, &slots); err != nil || len(slots) == 0 {
 				return
 			}
