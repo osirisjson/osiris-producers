@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -81,6 +82,15 @@ type nativeOp struct {
 	// differently from ARM.
 	// The wire body keeps the item as ARM returns it.
 	prepare func(obj map[string]any)
+	// single marks show commands: path names one resource and the az
+	// command prints that object, not an array.
+	single bool
+	// idFlag names the flag carrying the ARM ID of a resource in the
+	// subscription, passed to path as given (see [armIDInSubscription]).
+	idFlag string
+	// idType, when set, is the resource type the idFlag ID must name,
+	// e.g. "Microsoft.Network/dnsResolvers".
+	idType string
 }
 
 // storageAccountRenames are the Microsoft.Storage/storageAccounts
@@ -140,6 +150,50 @@ func providerChildPath(provider, parentType, parentFlag, child string) func(stri
 		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] +
 			"/providers/" + provider + "/" + parentType + "/" + f[parentFlag] + "/" + child
 	}
+}
+
+// providerResource returns the path of the resource named by the
+// --name flag in the --resource-group flag group.
+func providerResource(provider, resourceType string) func(string, map[string]string) string {
+	return func(sub string, f map[string]string) string {
+		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] +
+			"/providers/" + provider + "/" + resourceType + "/" + f["--name"]
+	}
+}
+
+// idPath returns the ARM ID carried by flag, followed by suffix.
+func idPath(flag, suffix string) func(string, map[string]string) string {
+	return func(_ string, f map[string]string) string {
+		return f[flag] + suffix
+	}
+}
+
+// armIDInSubscription returns id with each segment path-escaped when
+// it is the ARM ID of a resource in subscription sub
+// (/subscriptions/{sub}/resourceGroups/{g}/providers/{ns}/{type}/{name}
+// followed by child type and name pairs) and, when resourceType is
+// set, names a resource of that type. Other IDs are left to the az CLI.
+func armIDInSubscription(id, sub, resourceType string) (string, bool) {
+	if !strings.HasPrefix(id, "/") {
+		return "", false
+	}
+	seg := strings.Split(id[1:], "/")
+	if len(seg) < 8 || len(seg)%2 != 0 || !strings.EqualFold(seg[0], "subscriptions") || !strings.EqualFold(seg[1], sub) ||
+		!strings.EqualFold(seg[2], "resourceGroups") || !strings.EqualFold(seg[4], "providers") {
+		return "", false
+	}
+	for _, s := range seg {
+		if s == "" || s == "." || s == ".." {
+			return "", false
+		}
+	}
+	if resourceType != "" && (len(seg) != 8 || !strings.EqualFold(seg[5]+"/"+seg[6], resourceType)) {
+		return "", false
+	}
+	for i := range seg {
+		seg[i] = url.PathEscape(seg[i])
+	}
+	return "/" + strings.Join(seg, "/"), true
 }
 
 // renameInnerType moves "properties.type" to
@@ -334,6 +388,24 @@ var nativeOps = []nativeOp{
 		words: "acr replication list", flags: []string{"--registry", "--resource-group"}, apiVersion: "2026-03-01-preview",
 		path: providerChildPath("Microsoft.ContainerRegistry", "registries", "--registry", "replications"),
 	},
+
+	// Per-resource reads.
+	{
+		words: "keyvault show", flags: []string{"--name", "--resource-group"}, apiVersion: "2026-02-01",
+		path: providerResource("Microsoft.KeyVault", "vaults"), single: true, nested: true,
+	},
+	{
+		words: "resource show", flags: []string{"--ids"}, apiVersion: "2025-05-01",
+		idFlag: "--ids", idType: "Microsoft.Network/dnsResolvers", path: idPath("--ids", ""), single: true, nested: true,
+	},
+	{
+		words: "resource show", flags: []string{"--ids"}, apiVersion: "2025-05-01",
+		idFlag: "--ids", idType: "Microsoft.Network/dnsForwardingRulesets", path: idPath("--ids", ""), single: true, nested: true,
+	},
+	{
+		words: "monitor diagnostic-settings list", flags: []string{"--resource"}, apiVersion: "2021-05-01-preview",
+		idFlag: "--resource", path: idPath("--resource", "/providers/Microsoft.Insights/diagnosticSettings"), unshaped: true,
+	},
 }
 
 // parseAZCommand splits an az command into its words and its
@@ -379,6 +451,12 @@ func matchNativeOp(command, sub string) (*nativeOp, string, bool) {
 				match = false
 				break
 			}
+			if f == op.idFlag {
+				if escaped[f], match = armIDInSubscription(v, sub, op.idType); !match {
+					break
+				}
+				continue
+			}
 			escaped[f] = url.PathEscape(v)
 		}
 		if match {
@@ -420,6 +498,18 @@ func isGUID(s string) bool {
 // nativeStat counts the native calls of one az command family.
 type nativeStat struct {
 	calls, pages, items, notFound, failed int
+	// errors counts the failed calls by ARM status and error code.
+	errors map[string]int
+}
+
+// armErrorKey names the ARM status and error code of err, "other" for
+// an error without an ARM response.
+func armErrorKey(err error) string {
+	var re *azcore.ResponseError
+	if errors.As(err, &re) {
+		return fmt.Sprintf("%d/%s", re.StatusCode, re.ErrorCode)
+	}
+	return "other"
 }
 
 // nativeBackend answers migrated az commands from ARM.
@@ -543,7 +633,16 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		n.mu.Unlock()
 		return nil, nil, false, nil
 	}
-	items, pages, err := n.arm.list(context.Background(), path, op.apiVersion)
+	var items []json.RawMessage
+	var pages int
+	if op.single {
+		var obj json.RawMessage
+		if obj, err = n.arm.get(context.Background(), path, op.apiVersion); err == nil {
+			items, pages = []json.RawMessage{obj}, 1
+		}
+	} else {
+		items, pages, err = n.arm.list(context.Background(), path, op.apiVersion)
+	}
 	if err == nil {
 		_, f, _ := parseAZCommand(command)
 		for _, l := range op.also {
@@ -598,7 +697,19 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	}
 	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,
 		"pages", pages, "items", len(items))
+	if op.single {
+		return firstElement(shaped), firstElement(wire), true, nil
+	}
 	return shaped, wire, true, nil
+}
+
+// firstElement returns the only element of a one-element JSON array.
+func firstElement(array []byte) []byte {
+	var items []json.RawMessage
+	if json.Unmarshal(array, &items) != nil || len(items) != 1 {
+		return array
+	}
+	return items[0]
 }
 
 // prepareItems returns copies of items edited by fn. Numbers are
@@ -726,6 +837,12 @@ func (n *nativeBackend) record(family string, pages, items int, err error) {
 	case err != nil:
 		s.failed++
 	}
+	if err != nil {
+		if s.errors == nil {
+			s.errors = map[string]int{}
+		}
+		s.errors[armErrorKey(err)]++
+	}
 }
 
 // logSummary writes one line per native command family and one line
@@ -743,8 +860,17 @@ func (n *nativeBackend) logSummary(start time.Time) {
 	sort.Strings(families)
 	for _, f := range families {
 		s := n.stats[f]
-		n.logger.Info("native ARM acquisition", "command", f, "calls", s.calls, "pages", s.pages,
-			"items", s.items, "not_found", s.notFound, "failed", s.failed)
+		attrs := []any{"command", f, "calls", s.calls, "pages", s.pages,
+			"items", s.items, "not_found", s.notFound, "failed", s.failed}
+		if len(s.errors) > 0 {
+			keys := make([]string, 0, len(s.errors))
+			for k, c := range s.errors {
+				keys = append(keys, fmt.Sprintf("%s=%d", k, c))
+			}
+			sort.Strings(keys)
+			attrs = append(attrs, "errors", strings.Join(keys, " "))
+		}
+		n.logger.Info("native ARM acquisition", attrs...)
 	}
 	left := make([]string, 0, len(n.azLeft))
 	for f, c := range n.azLeft {
