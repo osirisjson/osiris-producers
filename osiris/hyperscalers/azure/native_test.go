@@ -163,7 +163,7 @@ func TestMatchNativeOp(t *testing.T) {
 		{"network vnet list", "", false},                                               // az form without -g stays on the CLI
 		{"network nic list --resource-group LAB-RG", "", false},                        // unexpected flag
 		{"network vnet list --resource-group LAB-A --resource-group LAB-B", "", false}, // repeated flag
-		{"backup item list --vault-name LAB-RSV --resource-group LAB-RG", "", false},
+		{"monitor diagnostic-settings list --resource LAB-KV01", "", false},
 		{"network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", "", false},
 	}
 	for _, tc := range cases {
@@ -298,10 +298,10 @@ func TestHybridQueryInto(t *testing.T) {
 	}
 
 	var namespaces []map[string]any
-	if err := c.queryInto("backup item list --vault-name LAB-RSV --resource-group LAB-RG", &namespaces); err != nil {
+	if err := c.queryInto("monitor diagnostic-settings list --resource LAB-KV01", &namespaces); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "backup item list") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "monitor diagnostic-settings list") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -1183,5 +1183,119 @@ func TestWebappListKeepsWebAppsOnly(t *testing.T) {
 	}
 	if strings.Contains(string(wire), "LAB-FUNC") || !strings.Contains(string(wire), `"serverFarmId"`) {
 		t.Errorf("wire body must hold the kept sites as ARM returns them: %s", wire)
+	}
+}
+
+func TestHybridChildListRequests(t *testing.T) {
+	var got []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.RequestURI())
+		io.WriteString(w, `{"value":[{"id":"/subscriptions/`+nativeTestSub+`/resourceGroups/LAB-RG/providers/X/y/LAB-P/z/LAB-ITEM","name":"LAB-ITEM","properties":{"provisioningState":"Succeeded"}}]}`)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	c.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("az called: %v", args)
+		return nil, "", io.EOF
+	}
+	g := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
+	tests := []struct {
+		command, want string
+		nested        bool
+	}{
+		{"sql db list --resource-group LAB-RG --server LAB-SQL01", g + "Microsoft.Sql/servers/LAB-SQL01/databases?api-version=2024-11-01-preview", false},
+		{"sql elastic-pool list --server LAB-SQL01 --resource-group LAB-RG", g + "Microsoft.Sql/servers/LAB-SQL01/elasticPools?api-version=2024-11-01-preview", false},
+		{"sql failover-group list --server LAB-SQL01 --resource-group LAB-RG", g + "Microsoft.Sql/servers/LAB-SQL01/failoverGroups?api-version=2024-11-01-preview", false},
+		{"sql midb list --managed-instance LAB-MI01 --resource-group LAB-RG", g + "Microsoft.Sql/managedInstances/LAB-MI01/databases?api-version=2024-11-01-preview", false},
+		{"backup item list --vault-name LAB-RSV01 --resource-group LAB-RG", g + "Microsoft.RecoveryServices/vaults/LAB-RSV01/backupProtectedItems?api-version=2025-02-01", true},
+		{"dataprotection backup-instance list --vault-name LAB-BV01 --resource-group LAB-RG", g + "Microsoft.DataProtection/backupVaults/LAB-BV01/backupInstances?api-version=2025-07-01", true},
+		{"aks nodepool list --cluster-name LAB-AKS01 --resource-group LAB-RG", g + "Microsoft.ContainerService/managedClusters/LAB-AKS01/agentPools?api-version=2026-05-01", false},
+		{"disk list --resource-group LAB-RG", g + "Microsoft.Compute/disks?api-version=2025-01-02", false},
+		{"vm extension list --resource-group LAB-RG --vm-name LAB-VM01", g + "Microsoft.Compute/virtualMachines/LAB-VM01/extensions?api-version=2024-11-01", false},
+		{"webapp deployment slot list --name LAB-WEB01 --resource-group LAB-RG", g + "Microsoft.Web/sites/LAB-WEB01/slots?api-version=2025-05-01", false},
+		{"acr replication list --registry labacr01 --resource-group LAB-RG", g + "Microsoft.ContainerRegistry/registries/labacr01/replications?api-version=2026-03-01-preview", false},
+	}
+	for _, tt := range tests {
+		got = nil
+		var items []map[string]any
+		if err := c.queryInto(tt.command, &items); err != nil {
+			t.Fatalf("%s: %v", tt.command, err)
+		}
+		if len(got) != 1 || got[0] != tt.want {
+			t.Errorf("%s requests %v, want %s", tt.command, got, tt.want)
+		}
+		_, hoisted := items[0]["provisioningState"]
+		if len(items) != 1 || items[0]["resourceGroup"] != "LAB-RG" || hoisted == tt.nested {
+			t.Errorf("%s shape (nested %v): %v", tt.command, tt.nested, items)
+		}
+	}
+}
+
+func TestChildListAzShapes(t *testing.T) {
+	g := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
+	vm := g + "Microsoft.Compute/virtualMachines/LAB-VM01"
+	bodies := map[string]string{
+		"/extensions": `{"value":[{"id":"` + vm + `/extensions/AzureMonitorLinuxAgent","name":"AzureMonitorLinuxAgent",` +
+			`"type":"Microsoft.Compute/virtualMachines/extensions","properties":{"publisher":"Microsoft.Azure.Monitor",` +
+			`"type":"AzureMonitorLinuxAgent","typeHandlerVersion":"1.33"}}]}`,
+		"/slots": `{"value":[{"id":"` + g + `Microsoft.Web/sites/LAB-WEB01/slots/staging","name":"LAB-WEB01/staging",` +
+			`"type":"Microsoft.Web/sites/slots","properties":{"serverFarmId":"` + g + `Microsoft.Web/serverfarms/LAB-ASP01"}}]}`,
+		"/backupProtectedItems": `{"value":[{"id":"` + g + `Microsoft.RecoveryServices/vaults/LAB-RSV01/backupFabrics/Azure/protectionContainers/c/protectedItems/vm;LAB-VM01",` +
+			`"name":"vm;LAB-VM01","properties":{"protectedItemType":"Microsoft.Compute/virtualMachines","sourceResourceId":"` + vm + `"}}]}`,
+	}
+	var wires []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for suffix, body := range bodies {
+			if strings.HasSuffix(r.URL.Path, suffix) {
+				io.WriteString(w, body)
+				return
+			}
+		}
+		t.Errorf("unexpected request %s", r.URL.Path)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	n := c.native
+
+	var exts []VMExtension
+	if err := c.queryInto("vm extension list --resource-group LAB-RG --vm-name LAB-VM01", &exts); err != nil {
+		t.Fatal(err)
+	}
+	if len(exts) != 1 || exts[0].ExtType != "AzureMonitorLinuxAgent" || exts[0].Publisher != "Microsoft.Azure.Monitor" {
+		t.Errorf("extension type must be printed as typePropertiesType: %+v", exts)
+	}
+	var slots []AppServiceSlot
+	if err := c.queryInto("webapp deployment slot list --name LAB-WEB01 --resource-group LAB-RG", &slots); err != nil {
+		t.Fatal(err)
+	}
+	if len(slots) != 1 || slots[0].Name != "staging" {
+		t.Errorf("slot name must be the slot part, as az prints it: %+v", slots)
+	}
+	var items []BackupProtectedItem
+	if err := c.queryInto("backup item list --vault-name LAB-RSV01 --resource-group LAB-RG", &items); err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].SourceResourceID() != vm {
+		t.Errorf("backup item properties must stay nested: %+v", items)
+	}
+	for _, cmd := range []string{
+		"vm extension list --resource-group LAB-RG --vm-name LAB-VM01",
+		"webapp deployment slot list --name LAB-WEB01 --resource-group LAB-RG",
+	} {
+		_, wire, _, err := n.serve(cmd, nativeTestSub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wires = append(wires, string(wire))
+	}
+	if !strings.Contains(wires[0], `"type":"AzureMonitorLinuxAgent"`) || strings.Contains(wires[0], "typePropertiesType") {
+		t.Errorf("wire body must keep the extension as ARM returns it: %s", wires[0])
+	}
+	if !strings.Contains(wires[1], `"name":"LAB-WEB01/staging"`) {
+		t.Errorf("wire body must keep the slot name as ARM returns it: %s", wires[1])
 	}
 }
