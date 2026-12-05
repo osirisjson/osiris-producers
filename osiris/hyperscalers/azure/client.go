@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"os/exec"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -3779,7 +3780,7 @@ func (c *Client) enrichKVWithShow(vaults []KeyVault) {
 			defer wg.Done()
 			defer func() { <-sem }()
 			kv := &vaults[i]
-			out, err := c.execAZ("keyvault show --name " + kv.Name + " -g " + kv.ResourceGroup)
+			out, raw, err := c.execShow("keyvault show --name " + kv.Name + " --resource-group " + kv.ResourceGroup)
 			if err != nil {
 				c.logger.Debug("keyvault show failed", "name", kv.Name, "error", err)
 				return
@@ -3788,7 +3789,7 @@ func (c *Client) enrichKVWithShow(vaults []KeyVault) {
 			if err := json.Unmarshal(out, &full); err != nil || full.Properties == nil {
 				return
 			}
-			c.raw.replace(out)
+			c.raw.replace(raw)
 			kv.Properties = mergeKVProperties(full.Properties, kv.Properties)
 		}(idx)
 	}
@@ -4715,6 +4716,18 @@ func (c *Client) execAZ(command string) ([]byte, error) {
 	return c.runAZ(command, append(args, "--subscription", c.subscriptionID, "--output", "json"), "executing Azure CLI")
 }
 
+// execShow runs an az show command that prints one object and returns
+// that object and the body to keep as raw ARM body: the ARM object as
+// returned when the command is answered natively, the az output
+// otherwise.
+func (c *Client) execShow(command string) (out, raw []byte, err error) {
+	if shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID()); ok {
+		return shaped, wire, err
+	}
+	out, err = c.execAZ(command)
+	return out, out, err
+}
+
 // execAZTenant runs an Azure CLI command without a --subscription flag.
 // Used for tenant-scoped calls (e.g. management group entities list)
 // where the subscription context is irrelevant or actively rejected
@@ -4739,6 +4752,11 @@ func (c *Client) queryTenant(command string, dest any) error {
 // contain spaces or special characters (e.g. KQL query strings,
 // skip tokens). Appends --subscription and --output json automatically.
 func (c *Client) execAZArgs(args []string) ([]byte, error) {
+	if !slices.ContainsFunc(args, func(a string) bool { return strings.ContainsAny(a, " \t\n") }) {
+		if shaped, _, ok, err := c.native.serve(strings.Join(args, " "), c.subscriptionGUID()); ok {
+			return shaped, err
+		}
+	}
 	all := make([]string, len(args), len(args)+4)
 	copy(all, args)
 	return c.runAZ(args[0], append(all, "--subscription", c.subscriptionID, "--output", "json"), "executing Azure CLI")

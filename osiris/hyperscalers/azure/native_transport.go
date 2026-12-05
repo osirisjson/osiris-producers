@@ -105,6 +105,24 @@ func (t *armTransport) list(ctx context.Context, path, apiVersion string) ([]jso
 	return items, pages, nil
 }
 
+// get returns the ARM object at path (an ARM resource path starting
+// with "/").
+func (t *armTransport) get(ctx context.Context, path, apiVersion string) (json.RawMessage, error) {
+	u, err := t.resolve(path, apiVersion)
+	if err != nil {
+		return nil, err
+	}
+	body, err := t.do(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	body = bytes.TrimSpace(body)
+	if !json.Valid(body) || len(body) == 0 || body[0] != '{' {
+		return nil, fmt.Errorf("ARM get %s: response is not a JSON object", path)
+	}
+	return body, nil
+}
+
 // resolve builds the absolute request URL for path and apiVersion.
 // An api-version already present in path is kept.
 func (t *armTransport) resolve(path, apiVersion string) (string, error) {

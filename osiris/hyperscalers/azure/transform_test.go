@@ -550,16 +550,39 @@ func TestTransformNICToSubnetConnections(t *testing.T) {
 }
 
 func TestTransformPrivateEndpointToSubnetConnections(t *testing.T) {
-	pes := []PrivateEndpoint{
-		{ID: "/sub/labpe1", Name: "labpe1", Subnet: &azSubnetRef{ID: "/sub/labsubnet1"}},
-		{ID: "/sub/pe2", Name: "pe2"}, // no subnet skipped.
+	var pes []PrivateEndpoint
+	if err := json.Unmarshal([]byte(`[
+		{"id":"/sub/labpe1","name":"labpe1","subnet":{"id":"/sub/labsubnet1"},"networkInterfaces":[{"id":"/sub/labpe1.nic"}]},
+		{"id":"/sub/labpe2","name":"labpe2","subnet":{"id":"/sub/labsubnet1"},"networkInterfaces":[{"id":"/sub/LABPE2.NIC"}]},
+		{"id":"/sub/labpe3","name":"labpe3"}
+	]`), &pes); err != nil {
+		t.Fatal(err)
 	}
-	subnetIDMap := map[string]string{"/sub/labsubnet1": "azure::/sub/labsubnet1"}
+	subnetIDMap := map[string]string{armKey("/sub/labsubnet1"): "azure::/sub/labsubnet1"}
+	// Only the NIC of labpe2 is in the document, matched case-insensitively.
+	nicIDMap := map[string]string{armKey("/sub/labpe2.nic"): "azure::/sub/labpe2.nic"}
 
-	conns := TransformPrivateEndpointToSubnetConnections(pes, subnetIDMap)
+	conns := TransformPrivateEndpointToSubnetConnections(pes, subnetIDMap, nicIDMap)
 
-	if len(conns) != 1 {
-		t.Fatalf("expected 1 connection, got %d", len(conns))
+	// labpe1: NIC not in the document, the subnet is stated directly.
+	// labpe2: reaches its subnet through its NIC. labpe3: no subnet.
+	if len(conns) != 1 || conns[0].Source != "azure::/sub/labpe1" || conns[0].Type != "network" {
+		t.Fatalf("want only labpe1 -> subnet, got %+v", conns)
+	}
+}
+
+func TestTransformPrivateEndpointToNICConnections(t *testing.T) {
+	var pes []PrivateEndpoint
+	if err := json.Unmarshal([]byte(`[{"id":"/sub/labpe1","name":"labpe1","networkInterfaces":[{"id":"/sub/labpe1.nic"}]}]`), &pes); err != nil {
+		t.Fatal(err)
+	}
+	nicIDMap := map[string]string{armKey("/sub/labpe1.nic"): "azure::/sub/labpe1.nic"}
+
+	conns := TransformPrivateEndpointToNICConnections(pes, nicIDMap)
+
+	if len(conns) != 1 || conns[0].Type != "contains" || conns[0].Direction != "forward" ||
+		conns[0].Source != "azure::/sub/labpe1" || conns[0].Target != "azure::/sub/labpe1.nic" {
+		t.Fatalf("want labpe1 contains its NIC, got %+v", conns)
 	}
 }
 
