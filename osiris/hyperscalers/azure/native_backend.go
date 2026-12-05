@@ -17,6 +17,7 @@
 package azure
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -75,6 +76,11 @@ type nativeOp struct {
 	// nullProperties marks commands whose az output prints
 	// "properties": null for an item ARM returns without "properties".
 	nullProperties bool
+	// prepare, when set, edits a copy of each item
+	// before the az shaping, for members the az command prints
+	// differently from ARM.
+	// The wire body keeps the item as ARM returns it.
+	prepare func(obj map[string]any)
 }
 
 // storageAccountRenames are the Microsoft.Storage/storageAccounts
@@ -123,6 +129,36 @@ func childPath(parentFlag, parent, child string) func(string, map[string]string)
 	return func(sub string, f map[string]string) string {
 		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] +
 			"/providers/Microsoft.Network/" + parent + "/" + f[parentFlag] + "/" + child
+	}
+}
+
+// providerChildPath returns the path of the child collection child of
+// the parent resource named by parentFlag, under provider and parent
+// type parentType in the resource group of --resource-group.
+func providerChildPath(provider, parentType, parentFlag, child string) func(string, map[string]string) string {
+	return func(sub string, f map[string]string) string {
+		return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] +
+			"/providers/" + provider + "/" + parentType + "/" + f[parentFlag] + "/" + child
+	}
+}
+
+// renameInnerType moves "properties.type" to
+// "properties.typePropertiesType", the name the Azure CLI prints it
+// under because the resource type already takes "type".
+func renameInnerType(obj map[string]any) {
+	if props, ok := obj["properties"].(map[string]any); ok {
+		if v, has := props["type"]; has {
+			delete(props, "type")
+			props["typePropertiesType"] = v
+		}
+	}
+}
+
+// slotShortName keeps the slot part of a "app/slot" name, as the Azure
+// CLI prints deployment slots.
+func slotShortName(obj map[string]any) {
+	if n, ok := obj["name"].(string); ok {
+		obj["name"] = n[strings.LastIndex(n, "/")+1:]
 	}
 }
 
@@ -249,6 +285,54 @@ var nativeOps = []nativeOp{
 	{
 		words: "network private-dns link vnet list", flags: []string{"--resource-group", "--zone-name"},
 		path: childPath("--zone-name", "privateDnsZones", "virtualNetworkLinks"), apiVersion: childPrivateDNSVersion,
+	}, // Per-resource child lists.
+	{
+		words: "sql db list", flags: []string{"--resource-group", "--server"}, apiVersion: "2024-11-01-preview",
+		path: providerChildPath("Microsoft.Sql", "servers", "--server", "databases"),
+	},
+	{
+		words: "sql elastic-pool list", flags: []string{"--resource-group", "--server"}, apiVersion: "2024-11-01-preview",
+		path: providerChildPath("Microsoft.Sql", "servers", "--server", "elasticPools"),
+	},
+	{
+		words: "sql failover-group list", flags: []string{"--resource-group", "--server"}, apiVersion: "2024-11-01-preview",
+		path: providerChildPath("Microsoft.Sql", "servers", "--server", "failoverGroups"),
+	},
+	{
+		words: "sql midb list", flags: []string{"--managed-instance", "--resource-group"}, apiVersion: "2024-11-01-preview",
+		path: providerChildPath("Microsoft.Sql", "managedInstances", "--managed-instance", "databases"),
+	},
+	{
+		// az backup item list prints protected items with "properties"
+		// nested.
+		words: "backup item list", flags: []string{"--resource-group", "--vault-name"}, apiVersion: "2025-02-01", nested: true,
+		path: providerChildPath("Microsoft.RecoveryServices", "vaults", "--vault-name", "backupProtectedItems"),
+	},
+	{
+		words: "dataprotection backup-instance list", flags: []string{"--resource-group", "--vault-name"}, apiVersion: "2025-07-01", nested: true,
+		path: providerChildPath("Microsoft.DataProtection", "backupVaults", "--vault-name", "backupInstances"),
+	},
+	{
+		words: "aks nodepool list", flags: []string{"--cluster-name", "--resource-group"}, apiVersion: "2026-05-01", prepare: renameInnerType,
+		path: providerChildPath("Microsoft.ContainerService", "managedClusters", "--cluster-name", "agentPools"),
+	},
+	{
+		words: "disk list", flags: []string{"--resource-group"}, apiVersion: "2025-01-02",
+		path: func(sub string, f map[string]string) string {
+			return "/subscriptions/" + sub + "/resourceGroups/" + f["--resource-group"] + "/providers/Microsoft.Compute/disks"
+		},
+	},
+	{
+		words: "vm extension list", flags: []string{"--resource-group", "--vm-name"}, apiVersion: "2024-11-01", prepare: renameInnerType,
+		path: providerChildPath("Microsoft.Compute", "virtualMachines", "--vm-name", "extensions"),
+	},
+	{
+		words: "webapp deployment slot list", flags: []string{"--name", "--resource-group"}, apiVersion: "2025-05-01", prepare: slotShortName,
+		path: providerChildPath("Microsoft.Web", "sites", "--name", "slots"),
+	},
+	{
+		words: "acr replication list", flags: []string{"--registry", "--resource-group"}, apiVersion: "2026-03-01-preview",
+		path: providerChildPath("Microsoft.ContainerRegistry", "registries", "--registry", "replications"),
 	},
 }
 
@@ -490,6 +574,11 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	if wire, err = json.Marshal(items); err != nil {
 		return nil, nil, true, err
 	}
+	if op.prepare != nil {
+		if items, err = prepareItems(items, op.prepare); err != nil {
+			return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+		}
+	}
 	if op.unshaped {
 		shaped = wire
 	} else if op.nested {
@@ -510,6 +599,29 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,
 		"pages", pages, "items", len(items))
 	return shaped, wire, true, nil
+}
+
+// prepareItems returns copies of items edited by fn. Numbers are
+// preserved verbatim.
+func prepareItems(items []json.RawMessage, fn func(map[string]any)) ([]json.RawMessage, error) {
+	out := make([]json.RawMessage, len(items))
+	for i, it := range items {
+		dec := json.NewDecoder(bytes.NewReader(it))
+		dec.UseNumber()
+		var m map[string]any
+		if err := dec.Decode(&m); err != nil {
+			return nil, err
+		}
+		fn(m)
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(m); err != nil {
+			return nil, err
+		}
+		out[i] = bytes.TrimSpace(buf.Bytes())
+	}
+	return out, nil
 }
 
 // withNullProperties returns copies of items with "properties": null
