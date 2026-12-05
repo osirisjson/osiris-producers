@@ -72,6 +72,9 @@ type nativeOp struct {
 	// ARM object with "properties" nested and only add the top-level
 	// "resourceGroup".
 	nested bool
+	// nullProperties marks commands whose az output prints
+	// "properties": null for an item ARM returns without "properties".
+	nullProperties bool
 }
 
 // storageAccountRenames are the Microsoft.Storage/storageAccounts
@@ -165,6 +168,45 @@ var nativeOps = []nativeOp{
 	{words: "containerapp env list", path: providerList("Microsoft.App", "managedEnvironments"), apiVersion: "2025-07-01", nested: true},
 	{words: "containerapp list", path: providerList("Microsoft.App", "containerApps"), apiVersion: "2025-07-01", nested: true},
 	{words: "container list", path: providerList("Microsoft.ContainerInstance", "containerGroups"), apiVersion: "2024-05-01-preview"},
+	// Web, integration, edge and monitoring.
+	{
+		// az webapp list drops function apps and sites without a kind,
+		// and prints serverFarmId as appServicePlanId.
+		words: "webapp list", path: providerList("Microsoft.Web", "sites"), apiVersion: "2025-05-01",
+		keep: func(o map[string]any) bool {
+			k, ok := o["kind"].(string)
+			return ok && !strings.Contains(strings.ToLower(k), "function")
+		},
+		renames: []keyRename{{"", "serverFarmId", "appServicePlanId"}},
+	},
+	{words: "appservice plan list", path: subscriptionPath("/providers/Microsoft.Web/serverfarms?detailed=true"), apiVersion: "2025-05-01"},
+	{words: "logic workflow list", path: providerList("Microsoft.Logic", "workflows"), apiVersion: "2019-05-01"},
+	{words: "apim list", path: providerList("Microsoft.ApiManagement", "service"), apiVersion: "2022-08-01"},
+	{words: "servicebus namespace list", path: providerList("Microsoft.ServiceBus", "namespaces"), apiVersion: "2026-01-01"},
+	{words: "eventhubs namespace list", path: providerList("Microsoft.EventHub", "namespaces"), apiVersion: "2026-01-01"},
+	{words: "afd profile list", path: providerList("Microsoft.Cdn", "profiles"), apiVersion: "2026-09-01-preview"},
+	{words: "network application-gateway list", path: subPath("applicationGateways"), apiVersion: "2025-01-01"},
+	{words: "network firewall list", path: subPath("azureFirewalls"), apiVersion: "2025-09-01"},
+	{words: "network bastion list", path: subPath("bastionHosts"), apiVersion: "2024-01-01"},
+	{words: "network dns zone list", path: subPath("dnsZones"), apiVersion: "2023-07-01-preview"},
+	{words: "network traffic-manager profile list", path: subPath("trafficmanagerprofiles"), apiVersion: "2024-04-01-preview"},
+	{words: "monitor log-analytics workspace list", path: providerList("Microsoft.OperationalInsights", "workspaces"), apiVersion: "2025-02-01"},
+	{words: "monitor metrics alert list", path: providerList("Microsoft.Insights", "metricAlerts"), apiVersion: "2018-03-01"},
+	{words: "monitor action-group list", path: providerList("Microsoft.Insights", "actionGroups"), apiVersion: "2024-10-01-preview"},
+	{words: "monitor data-collection rule list", path: providerList("Microsoft.Insights", "dataCollectionRules"), apiVersion: "2023-03-11"},
+	{words: "monitor data-collection endpoint list", path: providerList("Microsoft.Insights", "dataCollectionEndpoints"), apiVersion: "2023-03-11"},
+	{words: "backup vault list", path: providerList("Microsoft.RecoveryServices", "vaults"), apiVersion: "2026-05-01"},
+	{words: "dataprotection backup-vault list", path: providerList("Microsoft.DataProtection", "backupVaults"), apiVersion: "2026-06-01"},
+	{words: "automation account list", path: providerList("Microsoft.Automation", "automationAccounts"), apiVersion: "2021-06-22"},
+	{
+		// az resource list --resource-type reads the generic resource
+		// list, which carries no properties, and prints them as null.
+		words: "resource list", flags: []string{"--resource-type"}, apiVersion: "2024-11-01", nullProperties: true,
+		path: func(sub string, f map[string]string) string {
+			return "/subscriptions/" + sub + "/resources?$filter=resourceType%20eq%20%27" + f["--resource-type"] +
+				"%27&$expand=createdTime%2CchangedTime%2CprovisioningState"
+		},
+	},
 	{words: "group list", path: subscriptionPath("/resourcegroups"), apiVersion: resourceGroupsAPIVersion, unshaped: true},
 	{words: "lock list", path: subscriptionPath("/providers/Microsoft.Authorization/locks"), apiVersion: locksAPIVersion},
 	{words: "network nic list", path: subPath("networkInterfaces"), apiVersion: "2023-11-01"},
@@ -454,12 +496,44 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		if shaped, err = withResourceGroup(items); err != nil {
 			return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
 		}
-	} else if shaped, err = azShapeRenamed(items, op.renames); err != nil {
-		return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+	} else {
+		in := items
+		if op.nullProperties {
+			if in, err = withNullProperties(items); err != nil {
+				return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+			}
+		}
+		if shaped, err = azShapeRenamed(in, op.renames); err != nil {
+			return nil, nil, true, fmt.Errorf("native %s: shaping: %w", op.words, err)
+		}
 	}
 	n.logger.Debug("native ARM list", "command", op.words, "path", path, "api_version", op.apiVersion,
 		"pages", pages, "items", len(items))
 	return shaped, wire, true, nil
+}
+
+// withNullProperties returns copies of items with "properties": null
+// added where the item has no "properties" member. The items themselves
+// are left unchanged.
+func withNullProperties(items []json.RawMessage) ([]json.RawMessage, error) {
+	out := make([]json.RawMessage, len(items))
+	for i, it := range items {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(it, &m); err != nil {
+			return nil, err
+		}
+		if _, has := m["properties"]; has {
+			out[i] = it
+			continue
+		}
+		m["properties"] = json.RawMessage("null")
+		b, err := json.Marshal(m)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = b
+	}
+	return out, nil
 }
 
 // restRoutes are the ARM GET paths that az rest calls read, by the

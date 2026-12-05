@@ -163,7 +163,7 @@ func TestMatchNativeOp(t *testing.T) {
 		{"network vnet list", "", false},                                               // az form without -g stays on the CLI
 		{"network nic list --resource-group LAB-RG", "", false},                        // unexpected flag
 		{"network vnet list --resource-group LAB-A --resource-group LAB-B", "", false}, // repeated flag
-		{"servicebus namespace list", "", false},
+		{"backup item list --vault-name LAB-RSV --resource-group LAB-RG", "", false},
 		{"network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", "", false},
 	}
 	for _, tc := range cases {
@@ -298,10 +298,10 @@ func TestHybridQueryInto(t *testing.T) {
 	}
 
 	var namespaces []map[string]any
-	if err := c.queryInto("servicebus namespace list", &namespaces); err != nil {
+	if err := c.queryInto("backup item list --vault-name LAB-RSV --resource-group LAB-RG", &namespaces); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "servicebus namespace list") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "backup item list") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -1058,5 +1058,130 @@ func TestHybridDataContainerRequests(t *testing.T) {
 			(!tt.nested && items[0]["provisioningState"] != "Succeeded") {
 			t.Errorf("%s shape (nested=%v): %v", tt.command, tt.nested, items)
 		}
+	}
+}
+
+func TestHybridWebMonitorRequests(t *testing.T) {
+	var got []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.RequestURI())
+		io.WriteString(w, `{"value":[{"id":"/subscriptions/`+nativeTestSub+`/resourceGroups/LAB-RG/providers/X/y/LAB-ITEM","name":"LAB-ITEM","kind":"app","properties":{"provisioningState":"Succeeded"}}]}`)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	c.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("az called: %v", args)
+		return nil, "", io.EOF
+	}
+	s := "/subscriptions/" + nativeTestSub
+	p := s + "/providers/"
+	tests := []struct{ command, want string }{
+		{"webapp list", p + "Microsoft.Web/sites?api-version=2025-05-01"},
+		{"appservice plan list", p + "Microsoft.Web/serverfarms?api-version=2025-05-01&detailed=true"},
+		{"logic workflow list", p + "Microsoft.Logic/workflows?api-version=2019-05-01"},
+		{"apim list", p + "Microsoft.ApiManagement/service?api-version=2022-08-01"},
+		{"servicebus namespace list", p + "Microsoft.ServiceBus/namespaces?api-version=2026-01-01"},
+		{"eventhubs namespace list", p + "Microsoft.EventHub/namespaces?api-version=2026-01-01"},
+		{"afd profile list", p + "Microsoft.Cdn/profiles?api-version=2026-09-01-preview"},
+		{"network application-gateway list", p + "Microsoft.Network/applicationGateways?api-version=2025-01-01"},
+		{"network firewall list", p + "Microsoft.Network/azureFirewalls?api-version=2025-09-01"},
+		{"network bastion list", p + "Microsoft.Network/bastionHosts?api-version=2024-01-01"},
+		{"network dns zone list", p + "Microsoft.Network/dnsZones?api-version=2023-07-01-preview"},
+		{"network traffic-manager profile list", p + "Microsoft.Network/trafficmanagerprofiles?api-version=2024-04-01-preview"},
+		{"monitor log-analytics workspace list", p + "Microsoft.OperationalInsights/workspaces?api-version=2025-02-01"},
+		{"monitor metrics alert list", p + "Microsoft.Insights/metricAlerts?api-version=2018-03-01"},
+		{"monitor action-group list", p + "Microsoft.Insights/actionGroups?api-version=2024-10-01-preview"},
+		{"monitor data-collection rule list", p + "Microsoft.Insights/dataCollectionRules?api-version=2023-03-11"},
+		{"monitor data-collection endpoint list", p + "Microsoft.Insights/dataCollectionEndpoints?api-version=2023-03-11"},
+		{"backup vault list", p + "Microsoft.RecoveryServices/vaults?api-version=2026-05-01"},
+		{"dataprotection backup-vault list", p + "Microsoft.DataProtection/backupVaults?api-version=2026-06-01"},
+		{"automation account list", p + "Microsoft.Automation/automationAccounts?api-version=2021-06-22"},
+		{"resource list --resource-type Microsoft.Web/connections",
+			s + "/resources?%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Web%2Fconnections%27&api-version=2024-11-01"},
+	}
+	for _, tt := range tests {
+		got = nil
+		var items []map[string]any
+		if err := c.queryInto(tt.command, &items); err != nil {
+			t.Fatalf("%s: %v", tt.command, err)
+		}
+		if len(got) != 1 || got[0] != tt.want {
+			t.Errorf("%s requests %v, want %s", tt.command, got, tt.want)
+		}
+		if len(items) != 1 || items[0]["resourceGroup"] != "LAB-RG" || items[0]["provisioningState"] != "Succeeded" {
+			t.Errorf("%s shape: %v", tt.command, items)
+		}
+	}
+}
+
+func TestResourceListLeavesPropertiesToGraphBackfill(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"value":[{"id":"/subscriptions/`+nativeTestSub+
+			`/resourceGroups/LAB-RG/providers/Microsoft.Insights/components/LAB-AI","name":"LAB-AI",`+
+			`"type":"Microsoft.Insights/components","kind":"web","provisioningState":"Succeeded"}]}`)
+	}))
+	defer srv.Close()
+	n := newNativeBackend(testTransport(t, srv), quietLogger())
+	shaped, wire, handled, err := n.serve("resource list --resource-type Microsoft.Insights/components", nativeTestSub)
+	if err != nil || !handled {
+		t.Fatalf("serve: handled=%v err=%v", handled, err)
+	}
+	var raw []map[string]json.RawMessage
+	if err := json.Unmarshal(shaped, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 1 || string(raw[0]["properties"]) != "null" {
+		t.Fatalf("az output must print properties as null: %s", shaped)
+	}
+	var items []ApplicationInsights
+	if err := json.Unmarshal(shaped, &items); err != nil {
+		t.Fatal(err)
+	}
+	if items[0].Properties != nil {
+		t.Errorf("properties decoded from top-level members, the Resource Graph backfill would skip the item: %+v", *items[0].Properties)
+	}
+	if strings.Contains(string(wire), `"properties"`) {
+		t.Errorf("wire body must stay as ARM returns it: %s", wire)
+	}
+}
+
+func TestWebappListKeepsWebAppsOnly(t *testing.T) {
+	site := func(name, kind string) string {
+		k := ""
+		if kind != "" {
+			k = `,"kind":"` + kind + `"`
+		}
+		return `{"id":"/subscriptions/` + nativeTestSub + `/resourceGroups/LAB-RG/providers/Microsoft.Web/sites/` + name +
+			`","name":"` + name + `"` + k + `,"properties":{"serverFarmId":"/subscriptions/` + nativeTestSub +
+			`/resourceGroups/LAB-RG/providers/Microsoft.Web/serverfarms/LAB-ASP"}}`
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"value":[`+site("LAB-WEB", "app,linux")+`,`+site("LAB-FUNC", "functionapp,linux")+
+			`,`+site("LAB-NOKIND", "")+`,`+site("LAB-API", "api")+`]}`)
+	}))
+	defer srv.Close()
+	n := newNativeBackend(testTransport(t, srv), quietLogger())
+	shaped, wire, handled, err := n.serve("webapp list", nativeTestSub)
+	if err != nil || !handled {
+		t.Fatalf("serve: handled=%v err=%v", handled, err)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(shaped, &items); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, it := range items {
+		names = append(names, it["name"].(string))
+		if _, has := it["serverFarmId"]; has || it["appServicePlanId"] == nil {
+			t.Errorf("%v: serverFarmId not printed as appServicePlanId: %v", it["name"], it)
+		}
+	}
+	if strings.Join(names, ",") != "LAB-WEB,LAB-API" {
+		t.Errorf("kept %v, want LAB-WEB,LAB-API", names)
+	}
+	if strings.Contains(string(wire), "LAB-FUNC") || !strings.Contains(string(wire), `"serverFarmId"`) {
+		t.Errorf("wire body must hold the kept sites as ARM returns them: %s", wire)
 	}
 }
