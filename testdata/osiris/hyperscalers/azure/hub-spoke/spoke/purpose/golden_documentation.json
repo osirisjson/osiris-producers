@@ -953,6 +953,54 @@
         }
       },
       {
+        "id": "conn-contains-lab-pe-acr01-to-lab-pe-acr01-nic-0d66ddf8915434e9",
+        "type": "contains",
+        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
+        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-ACR01-nic",
+        "direction": "forward",
+        "name": "LAB-PE-ACR01 -> LAB-PE-ACR01-nic",
+        "tags": {
+          "env": "LAB",
+          "owner": "LAB-TEAM"
+        }
+      },
+      {
+        "id": "conn-contains-lab-pe-kv01-to-lab-pe-kv01-nic-0c7fd2b11d133e4c",
+        "type": "contains",
+        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-KV01",
+        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-KV01-nic",
+        "direction": "forward",
+        "name": "LAB-PE-KV01 -> LAB-PE-KV01-nic",
+        "tags": {
+          "env": "LAB",
+          "owner": "LAB-TEAM"
+        }
+      },
+      {
+        "id": "conn-contains-lab-pe-sa01-to-lab-pe-sa01-nic-f9bf09309537125a",
+        "type": "contains",
+        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-SA01",
+        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-SA01-nic",
+        "direction": "forward",
+        "name": "LAB-PE-SA01 -> LAB-PE-SA01-nic",
+        "tags": {
+          "env": "LAB",
+          "owner": "LAB-TEAM"
+        }
+      },
+      {
+        "id": "conn-contains-lab-pe-web01-to-lab-pe-web01-nic-80160f7d3e4735c0",
+        "type": "contains",
+        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-WEB01",
+        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-WEB01-nic",
+        "direction": "forward",
+        "name": "LAB-PE-WEB01 -> LAB-PE-WEB01-nic",
+        "tags": {
+          "env": "LAB",
+          "owner": "LAB-TEAM"
+        }
+      },
+      {
         "id": "conn-contains-lab-spoke-vnet-to-lab-snet-app-5d6c108b4a349aad",
         "type": "contains",
         "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET",
@@ -1121,30 +1169,6 @@
         }
       },
       {
-        "id": "conn-network-lab-pe-acr01-to-lab-pe-acr01-nic-6b8c56a56d275345",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-ACR01-nic",
-        "direction": "forward",
-        "name": "LAB-PE-ACR01 -> LAB-PE-ACR01-nic",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-acr01-to-lab-snet-pe-1f69579a88d9b864",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
-        "direction": "forward",
-        "name": "LAB-PE-ACR01 -> LAB-SNET-PE",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
         "id": "conn-network-lab-pe-acr01-to-labspokeacr01-b26d4f6c033eb823",
         "type": "network",
         "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
@@ -1165,30 +1189,6 @@
         "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
         "direction": "forward",
         "name": "LAB-PE-KV01-nic -> LAB-SNET-PE",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-kv01-to-lab-pe-kv01-nic-da48588480fe65a6",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-KV01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-KV01-nic",
-        "direction": "forward",
-        "name": "LAB-PE-KV01 -> LAB-PE-KV01-nic",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-kv01-to-lab-snet-pe-c3dac4cc72d118f0",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-KV01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
-        "direction": "forward",
-        "name": "LAB-PE-KV01 -> LAB-SNET-PE",
         "tags": {
           "env": "LAB",
           "owner": "LAB-TEAM"
@@ -1221,30 +1221,6 @@
         }
       },
       {
-        "id": "conn-network-lab-pe-sa01-to-lab-pe-sa01-nic-727fb44f0a6ee0cc",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-SA01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-SA01-nic",
-        "direction": "forward",
-        "name": "LAB-PE-SA01 -> LAB-PE-SA01-nic",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-sa01-to-lab-snet-pe-e5107d401185c439",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-SA01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
-        "direction": "forward",
-        "name": "LAB-PE-SA01 -> LAB-SNET-PE",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
         "id": "conn-network-lab-pe-sa01-to-labspokesa01-8c28f3636778ab9a",
         "type": "network",
         "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-SA01",
@@ -1265,30 +1241,6 @@
         "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
         "direction": "forward",
         "name": "LAB-PE-WEB01-nic -> LAB-SNET-PE",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-web01-to-lab-pe-web01-nic-11ac987a028b7308",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-WEB01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-WEB01-nic",
-        "direction": "forward",
-        "name": "LAB-PE-WEB01 -> LAB-PE-WEB01-nic",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-pe-web01-to-lab-snet-pe-362971331e54c157",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-WEB01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
-        "direction": "forward",
-        "name": "LAB-PE-WEB01 -> LAB-SNET-PE",
         "tags": {
           "env": "LAB",
           "owner": "LAB-TEAM"

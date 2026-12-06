@@ -1337,12 +1337,17 @@ func TransformNICToSubnetConnections(nics []NetworkInterface, nicIDMap, subnetID
 	return connections
 }
 
-// TransformPrivateEndpointToSubnetConnections creates connections
-// between private endpoints and subnets.
-func TransformPrivateEndpointToSubnetConnections(pes []PrivateEndpoint, subnetIDMap map[string]string) []sdk.Connection {
+// TransformPrivateEndpointToSubnetConnections creates private
+// endpoint -> subnet `network` connections for the private endpoints
+// none of whose NICs is in the document. A private endpoint NIC is
+// placed in the subnet by its own NIC -> subnet connection, so the
+// private endpoint reaches its subnet through the NIC it contains
+// (see [TransformPrivateEndpointToNICConnections]) and the subnet is
+// not stated twice.
+func TransformPrivateEndpointToSubnetConnections(pes []PrivateEndpoint, subnetIDMap, nicIDMap map[string]string) []sdk.Connection {
 	var connections []sdk.Connection
 	for _, pe := range pes {
-		if pe.SubnetID() == "" {
+		if pe.SubnetID() == "" || hasExportedNIC(pe, nicIDMap) {
 			continue
 		}
 		sourceID := resourceID("network.endpoint", pe.ID)
@@ -1370,8 +1375,22 @@ func TransformPrivateEndpointToSubnetConnections(pes []PrivateEndpoint, subnetID
 	return connections
 }
 
-// TransformPrivateEndpointToNICConnections creates connections between
-// private endpoints and their NICs.
+// hasExportedNIC reports whether a NIC of pe is in the document.
+func hasExportedNIC(pe PrivateEndpoint, nicIDMap map[string]string) bool {
+	for _, nicArmID := range pe.NetworkInterfaceIDs() {
+		if _, ok := armLookup(nicIDMap, nicArmID); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// TransformPrivateEndpointToNICConnections creates private endpoint ->
+// NIC `contains` connections. In Azure, the lifecycle and ownership of
+// the NIC are strictly tied to the Private Endpoint itself. Azure
+// creates the NIC with the private endpoint and deletes it with it and
+// the NIC cannot be used by anything else, so the private endpoint
+// contains its NIC.
 func TransformPrivateEndpointToNICConnections(pes []PrivateEndpoint, nicIDMap map[string]string) []sdk.Connection {
 	var connections []sdk.Connection
 	for _, pe := range pes {
@@ -1383,14 +1402,14 @@ func TransformPrivateEndpointToNICConnections(pes []PrivateEndpoint, nicIDMap ma
 			}
 
 			canonicalKey := sdk.ConnectionCanonicalKey(sdk.ConnectionIDInput{
-				Type:      "network",
+				Type:      "contains",
 				Direction: "forward",
 				Source:    sourceID,
 				Target:    targetID,
 			})
 			connID := sdk.BuildConnectionID(canonicalKey, 16)
 
-			conn, err := sdk.NewConnection(connID, "network", sourceID, targetID)
+			conn, err := sdk.NewConnection(connID, "contains", sourceID, targetID)
 			if err != nil {
 				continue
 			}
