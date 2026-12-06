@@ -78,6 +78,7 @@ func newGraphTransport(cred azcore.TokenCredential, endpoint string, opts *polic
 	if opts.Telemetry.ApplicationID == "" {
 		opts.Telemetry.ApplicationID = "osirisjson-producer"
 	}
+	setRetryDefaults(opts)
 	pl := runtime.PipelineOptions{PerRetry: []policy.Policy{runtime.NewBearerTokenPolicy(cred, []string{graphTokenScope}, nil)}}
 	client, err := azcore.NewClient("osirisjson-producer-azure", "v"+generatorVersion, pl, opts)
 	if err != nil {
@@ -106,7 +107,7 @@ func (g *graphTransport) send(ctx context.Context, method, rel string, body any)
 	if !strings.EqualFold(u.Scheme, g.endpoint.Scheme) || !strings.EqualFold(u.Host, g.endpoint.Host) {
 		return nil, fmt.Errorf("Microsoft Graph URL host %q is not the Graph endpoint", u.Host)
 	}
-	ctx, cancel := context.WithTimeout(ctx, armRequestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, armCallTimeout)
 	defer cancel()
 	req, err := runtime.NewRequest(ctx, method, u.String())
 	if err != nil {

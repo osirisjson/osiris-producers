@@ -21,12 +21,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os/exec"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 )
 
 // SubscriptionInfo carries the resolved subscription metadata.
@@ -5830,8 +5833,13 @@ func (c *Client) collectDCRAssociations(data *SubscriptionData) {
 	c.logger.Info("collected", "type", "data collection rule associations", "count", len(all))
 }
 
-// isAuthError returns true if the error indicates a permission/authorization failure.
+// isAuthError returns true if the error indicates a permission or
+// authorization failure.
 func isAuthError(err error) bool {
+	var re *azcore.ResponseError
+	if errors.As(err, &re) && re.StatusCode == http.StatusForbidden {
+		return true
+	}
 	s := err.Error()
 	return strings.Contains(s, "AuthorizationFailed") ||
 		strings.Contains(s, "does not have authorization") ||
@@ -5857,7 +5865,7 @@ func (c *Client) collectEffectiveRoutes(nics []NetworkInterface) {
 	probeStart := 0
 	for i, nic := range nics {
 		cmd := fmt.Sprintf("network nic show-effective-route-table --name %s --resource-group %s", nic.Name, nic.ResourceGroup)
-		out, err := c.execAZ(cmd)
+		out, _, err := c.execShow(cmd)
 		if err != nil {
 			if isAuthError(err) {
 				c.logger.Info("effective routes require Microsoft.Network/networkInterfaces/effectiveRouteTable/action permission - skipping collection (account has read-only access)")
@@ -5906,7 +5914,7 @@ func (c *Client) collectEffectiveRoutes(nics []NetworkInterface) {
 
 			nic := nics[idx]
 			nicCmd := fmt.Sprintf("network nic show-effective-route-table --name %s --resource-group %s", nic.Name, nic.ResourceGroup)
-			nicOut, nicErr := c.execAZ(nicCmd)
+			nicOut, _, nicErr := c.execShow(nicCmd)
 			if nicErr != nil {
 				c.logger.Debug("failed to collect effective routes", "nic", nic.Name, "error", nicErr)
 				return

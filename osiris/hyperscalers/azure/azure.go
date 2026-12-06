@@ -1002,8 +1002,12 @@ func Run(args []string) error {
 		}
 	}
 
-	if err := RunPreflightChecks(defaultLogger()); err != nil {
-		return err
+	// Hybrid acquisition reads Azure natively, the Azure CLI and its
+	// resource-graph extension are not needed.
+	if !hybridAcquisition() {
+		if err := RunPreflightChecks(defaultLogger()); err != nil {
+			return err
+		}
 	}
 
 	cfg, err := ParseFlags(args)

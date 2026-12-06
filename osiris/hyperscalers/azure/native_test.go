@@ -303,10 +303,10 @@ func TestHybridQueryInto(t *testing.T) {
 	}
 
 	var namespaces []map[string]any
-	if err := c.queryInto("network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", &namespaces); err != nil {
+	if err := c.queryInto("network nic list-effective-nsg --name LAB-NIC01 --resource-group LAB-RG", &namespaces); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "network nic show-effective-route-table") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "network nic list-effective-nsg") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -1423,5 +1423,45 @@ func TestNativeSummaryNamesErrorCodes(t *testing.T) {
 	n.logSummary(time.Now())
 	if !strings.Contains(log.String(), `failed=2 errors="400/ResourceTypeNotSupported=2"`) {
 		t.Errorf("summary must name the error codes: %s", log.String())
+	}
+}
+
+// TestARMRetriesThrottling covers the retry budget: a request throttled
+// four times (more than the azcore default of three retries) succeeds,
+// and the throttling budget matches the Azure SDK.
+func TestARMRetriesThrottling(t *testing.T) {
+	tries := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tries++
+		if tries <= 4 {
+			w.Header().Set("retry-after-ms", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			io.WriteString(w, `{"error":{"code":"SubscriptionRequestsThrottled","message":"throttled"}}`)
+			return
+		}
+		io.WriteString(w, `{"value":[]}`)
+	}))
+	defer srv.Close()
+	opts := &arm.ClientOptions{ClientOptions: policy.ClientOptions{
+		Cloud: cloud.Configuration{
+			ActiveDirectoryAuthorityHost: srv.URL,
+			Services: map[cloud.ServiceName]cloud.ServiceConfiguration{
+				cloud.ResourceManager: {Endpoint: srv.URL, Audience: "https://management.example.com"},
+			},
+		},
+		Transport: srv.Client(),
+	}}
+	tr, err := newARMTransport(&staticCred{}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := opts.Retry; r.MaxRetries != 10 || r.MaxRetryDelay != 120*time.Second || r.TryTimeout != armRequestTimeout {
+		t.Errorf("retry options %+v", r)
+	}
+	if _, _, err := tr.list(context.Background(), "/subscriptions/"+nativeTestSub+"/resourceGroups", "2024-11-01"); err != nil {
+		t.Fatalf("throttled list failed: %v", err)
+	}
+	if tries != 5 {
+		t.Errorf("%d tries, want 5", tries)
 	}
 }
