@@ -159,7 +159,42 @@ func (t *armTransport) checkNextLink(link string) (string, error) {
 
 // do performs one GET and returns the response body of a 200 response.
 func (t *armTransport) do(ctx context.Context, rawURL string) ([]byte, error) {
-	return t.send(ctx, http.MethodGet, rawURL, nil)
+	return t.send(ctx, http.MethodGet, rawURL, nil, nil)
+}
+
+// listPost returns every item of a read-only ARM query operation that
+// is invoked with POST (no body) and pages with nextLink, and the
+// number of pages read. Later pages are read with GET, as the Azure
+// SDKs do, header is sent with every request.
+func (t *armTransport) listPost(ctx context.Context, path, apiVersion string, header http.Header) ([]json.RawMessage, int, error) {
+	u, err := t.resolve(path, apiVersion)
+	if err != nil {
+		return nil, 0, err
+	}
+	var items []json.RawMessage
+	method, next, pages := http.MethodPost, u, 0
+	for next != "" {
+		if pages >= armMaxPages {
+			return items, pages, fmt.Errorf("ARM query %s: more than %d pages", path, armMaxPages)
+		}
+		body, err := t.send(ctx, method, next, nil, header)
+		if err != nil {
+			return items, pages, err
+		}
+		pages++
+		var page armPage
+		if err := json.Unmarshal(body, &page); err != nil {
+			return items, pages, fmt.Errorf("ARM query %s: decoding page %d: %w", path, pages, err)
+		}
+		items = append(items, page.Value...)
+		method, next = http.MethodGet, ""
+		if page.NextLink != "" {
+			if next, err = t.checkNextLink(page.NextLink); err != nil {
+				return items, pages, fmt.Errorf("ARM query %s: %w", path, err)
+			}
+		}
+	}
+	return items, pages, nil
 }
 
 // post sends body as JSON to the ARM path with apiVersion and returns
@@ -170,10 +205,10 @@ func (t *armTransport) post(ctx context.Context, path, apiVersion string, body a
 	if err != nil {
 		return nil, err
 	}
-	return t.send(ctx, http.MethodPost, u, body)
+	return t.send(ctx, http.MethodPost, u, body, nil)
 }
 
-func (t *armTransport) send(ctx context.Context, method, rawURL string, body any) ([]byte, error) {
+func (t *armTransport) send(ctx context.Context, method, rawURL string, body any, header http.Header) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, armRequestTimeout)
 	defer cancel()
 	req, err := runtime.NewRequest(ctx, method, rawURL)
@@ -181,6 +216,9 @@ func (t *armTransport) send(ctx context.Context, method, rawURL string, body any
 		return nil, err
 	}
 	req.Raw().Header.Set("Accept", "application/json")
+	for k, v := range header {
+		req.Raw().Header[k] = v
+	}
 	if body != nil {
 		if err := runtime.MarshalAsJSON(req, body); err != nil {
 			return nil, err

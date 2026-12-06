@@ -4733,6 +4733,9 @@ func (c *Client) execShow(command string) (out, raw []byte, err error) {
 // where the subscription context is irrelevant or actively rejected
 // by the CLI.
 func (c *Client) execAZTenant(command string) ([]byte, error) {
+	if out, ok, err := c.native.serveTenant(command); ok {
+		return out, err
+	}
 	args := strings.Fields(command)
 	return c.runAZ(command, append(args, "--output", "json"), "executing Azure CLI (tenant scope)")
 }
