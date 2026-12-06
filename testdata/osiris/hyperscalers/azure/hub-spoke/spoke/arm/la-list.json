@@ -1,0 +1,24 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.OperationalInsights/workspaces/LAB-SPOKE-LA01",
+      "location": "westeurope",
+      "name": "LAB-SPOKE-LA01",
+      "properties": {
+        "customerId": "00000000-0000-4000-8000-0000000002a1",
+        "provisioningState": "Succeeded",
+        "publicNetworkAccessForIngestion": "Enabled",
+        "publicNetworkAccessForQuery": "Enabled",
+        "retentionInDays": 30
+      },
+      "sku": {
+        "name": "PerGB2018"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces"
+    }
+  ]
+}

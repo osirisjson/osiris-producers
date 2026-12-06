@@ -1,0 +1,36 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Web/serverfarms/LAB-ASP01",
+      "kind": "linux",
+      "location": "westeurope",
+      "name": "LAB-ASP01",
+      "properties": {
+        "elasticScaleEnabled": false,
+        "geoRegion": "West Europe",
+        "isSpot": false,
+        "maximumElasticWorkerCount": 1,
+        "maximumNumberOfWorkers": 30,
+        "numberOfSites": 1,
+        "numberOfWorkers": 2,
+        "perSiteScaling": false,
+        "provisioningState": "Succeeded",
+        "reserved": true,
+        "status": "Ready",
+        "zoneRedundant": false
+      },
+      "sku": {
+        "capacity": 2,
+        "family": "Pv3",
+        "name": "P1v3",
+        "size": "P1v3",
+        "tier": "PremiumV3"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Web/serverfarms"
+    }
+  ]
+}

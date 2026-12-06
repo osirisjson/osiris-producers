@@ -1,0 +1,36 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/microsoft.insights/actionGroups/LAB-SPOKE-AG01",
+      "location": "global",
+      "name": "LAB-SPOKE-AG01",
+      "properties": {
+        "armRoleReceivers": [],
+        "automationRunbookReceivers": [],
+        "azureAppPushReceivers": [],
+        "azureFunctionReceivers": [],
+        "emailReceivers": [
+          {
+            "emailAddress": "osirisjson@example.com",
+            "name": "LAB-OPS",
+            "status": "Enabled",
+            "useCommonAlertSchema": true
+          }
+        ],
+        "enabled": true,
+        "eventHubReceivers": [],
+        "groupShortName": "LABSPOKE",
+        "itsmReceivers": [],
+        "logicAppReceivers": [],
+        "smsReceivers": [],
+        "voiceReceivers": [],
+        "webhookReceivers": []
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/ActionGroups"
+    }
+  ]
+}

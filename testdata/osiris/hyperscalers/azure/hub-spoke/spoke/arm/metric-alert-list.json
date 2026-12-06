@@ -1,0 +1,184 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Insights/metricAlerts/LAB-WEB01-HTTP5XX",
+      "location": "global",
+      "name": "LAB-WEB01-HTTP5XX",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/microsoft.insights/actionGroups/LAB-SPOKE-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "Http5xx",
+              "metricNamespace": "Microsoft.Web/sites",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-WEB01-HTTP5XX threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Web/sites/LAB-WEB01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Insights/metricAlerts/LAB-SQLMI01-CPU",
+      "location": "global",
+      "name": "LAB-SQLMI01-CPU",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/microsoft.insights/actionGroups/LAB-SPOKE-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "avg_cpu_percent",
+              "metricNamespace": "Microsoft.Sql/managedInstances",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-SQLMI01-CPU threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Sql/managedInstances/lab-sqlmi01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Insights/metricAlerts/LAB-SPOKE-SA01-AVAIL",
+      "location": "global",
+      "name": "LAB-SPOKE-SA01-AVAIL",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/microsoft.insights/actionGroups/LAB-SPOKE-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "Availability",
+              "metricNamespace": "Microsoft.Storage/storageAccounts",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-SPOKE-SA01-AVAIL threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Storage/storageAccounts/labspokesa01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Insights/metricAlerts/LAB-SPOKE-KV01-AVAIL",
+      "location": "global",
+      "name": "LAB-SPOKE-KV01-AVAIL",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/microsoft.insights/actionGroups/LAB-SPOKE-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "Availability",
+              "metricNamespace": "Microsoft.KeyVault/vaults",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-SPOKE-KV01-AVAIL threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.KeyVault/vaults/LAB-SPOKE-KV01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    }
+  ]
+}

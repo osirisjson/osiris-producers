@@ -1,0 +1,20 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.ManagedIdentity/userAssignedIdentities/LAB-SPOKE-UAMI01",
+      "location": "westeurope",
+      "name": "LAB-SPOKE-UAMI01",
+      "properties": {
+        "clientId": "00000000-0000-4000-8000-0000000002e4",
+        "isolationScope": "None",
+        "principalId": "00000000-0000-4000-8000-0000000002e3",
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/subscriptions",
+      "api_version": "2022-12-01",
+      "file": "arm/subscriptions.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Compute/virtualMachines",
+      "api_version": "2026-04-01",
+      "file": "arm/vm-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.ContainerRegistry/registries",
+      "api_version": "2026-03-01-preview",
+      "file": "arm/acr-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Insights/actionGroups",
+      "api_version": "2024-10-01-preview",
+      "file": "arm/action-group-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Insights/metricAlerts",
+      "api_version": "2018-03-01",
+      "file": "arm/metric-alert-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Logic/workflows",
+      "api_version": "2019-05-01",
+      "file": "arm/logic-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.ManagedIdentity/userAssignedIdentities",
+      "api_version": "2025-05-31-preview",
+      "file": "arm/identity-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Network/applicationSecurityGroups",
+      "api_version": "2021-08-01",
+      "file": "arm/asg-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Network/networkInterfaces",
+      "api_version": "2023-11-01",
+      "file": "arm/nic-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Network/networkSecurityGroups",
+      "api_version": "2022-01-01",
+      "file": "arm/nsg-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Network/privateEndpoints",
+      "api_version": "2025-05-01",
+      "file": "arm/private-endpoint-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.OperationalInsights/workspaces",
+      "api_version": "2025-02-01",
+      "file": "arm/la-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.RecoveryServices/vaults",
+      "api_version": "2026-05-01",
+      "file": "arm/rsv-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Sql/managedInstances",
+      "api_version": "2024-11-01-preview",
+      "file": "arm/sqlmi-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.SqlVirtualMachine/sqlVirtualMachines",
+      "api_version": "2022-08-01-preview",
+      "file": "arm/sqlvm-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Storage/storageAccounts",
+      "api_version": "2025-08-01",
+      "file": "arm/storage-account-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Web/serverfarms",
+      "api_version": "2025-05-01",
+      "query": "detailed=true",
+      "file": "arm/appservice-plan-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/providers/Microsoft.Web/sites",
+      "api_version": "2025-05-01",
+      "file": "arm/webapp-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Compute/disks",
+      "api_version": "2025-01-02",
+      "file": "arm/disk-list-app.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.RecoveryServices/vaults/LAB-SPOKE-RSV01/backupProtectedItems",
+      "api_version": "2025-02-01",
+      "file": "arm/backup-item-list-spoke.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Compute/disks",
+      "api_version": "2025-01-02",
+      "file": "arm/disk-list-data.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.KeyVault/vaults/LAB-SPOKE-KV01",
+      "api_version": "2026-02-01",
+      "file": "arm/keyvault-show-spoke.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Sql/managedInstances/lab-sqlmi01/databases",
+      "api_version": "2024-11-01-preview",
+      "file": "arm/sqlmi-db-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/routeTables",
+      "api_version": "2025-07-01",
+      "file": "arm/route-table-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks",
+      "api_version": "2025-07-01",
+      "file": "arm/vnet-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets",
+      "api_version": "2024-05-01",
+      "file": "arm/subnet-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/virtualNetworkPeerings",
+      "api_version": "2024-05-01",
+      "file": "arm/peering-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resourcegroups",
+      "api_version": "2024-11-01",
+      "file": "arm/group-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.DataFactory%2Ffactories%27",
+      "file": "arm/listed-datafactory.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Insights%2Fautoscalesettings%27",
+      "file": "arm/listed-autoscale.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Web%2Fconnections%27",
+      "file": "arm/listed-apiconn.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000012/resources",
+      "api_version": "2015-11-01",
+      "query": "%24filter=resourceType+eq+%27Microsoft.KeyVault%2Fvaults%27",
+      "file": "arm/keyvault-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/tenants",
+      "api_version": "2022-12-01",
+      "file": "arm/tenants.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.Management/getEntities",
+      "api_version": "2021-04-01",
+      "file": "arm/mg-entities.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "powerState = tostring",
+      "file": "arm/graph-vm-power.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "| project id, kind, sku, identity",
+      "file": "arm/graph-envelopes.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "| project id, properties",
+      "file": "arm/graph-listed-properties.json"
+    }
+  ],
+  "subscription": "00000000-0000-4000-8000-000000000012",
+  "subscription_name": "LAB-SPOKE-SUB"
+}

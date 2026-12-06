@@ -1,0 +1,77 @@
+{
+  "value": [
+    {
+      "id": "/providers/Microsoft.Management/managementGroups/00000000-0000-4000-8000-0000000000aa",
+      "name": "00000000-0000-4000-8000-0000000000aa",
+      "properties": {
+        "displayName": "Tenant Root Group",
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "type": "Microsoft.Management/managementGroups"
+    },
+    {
+      "id": "/providers/Microsoft.Management/managementGroups/lab-mg-platform",
+      "name": "lab-mg-platform",
+      "properties": {
+        "displayName": "LAB-MG-PLATFORM",
+        "parentDisplayNameChain": [
+          "Tenant Root Group"
+        ],
+        "parentNameChain": [
+          "00000000-0000-4000-8000-0000000000aa"
+        ],
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "type": "Microsoft.Management/managementGroups"
+    },
+    {
+      "id": "/providers/Microsoft.Management/managementGroups/lab-mg-landingzones",
+      "name": "lab-mg-landingzones",
+      "properties": {
+        "displayName": "LAB-MG-LANDINGZONES",
+        "parentDisplayNameChain": [
+          "Tenant Root Group"
+        ],
+        "parentNameChain": [
+          "00000000-0000-4000-8000-0000000000aa"
+        ],
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "type": "Microsoft.Management/managementGroups"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011",
+      "name": "00000000-0000-4000-8000-000000000011",
+      "properties": {
+        "displayName": "LAB-HUB-SUB",
+        "parentDisplayNameChain": [
+          "Tenant Root Group",
+          "LAB-MG-PLATFORM"
+        ],
+        "parentNameChain": [
+          "00000000-0000-4000-8000-0000000000aa",
+          "lab-mg-platform"
+        ],
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "type": "/subscriptions"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012",
+      "name": "00000000-0000-4000-8000-000000000012",
+      "properties": {
+        "displayName": "LAB-SPOKE-SUB",
+        "parentDisplayNameChain": [
+          "Tenant Root Group",
+          "LAB-MG-LANDINGZONES"
+        ],
+        "parentNameChain": [
+          "00000000-0000-4000-8000-0000000000aa",
+          "lab-mg-landingzones"
+        ],
+        "tenantId": "00000000-0000-4000-8000-0000000000aa"
+      },
+      "type": "/subscriptions"
+    }
+  ]
+}

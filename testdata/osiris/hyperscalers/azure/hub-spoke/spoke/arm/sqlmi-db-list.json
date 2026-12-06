@@ -1,0 +1,15 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Sql/managedInstances/lab-sqlmi01/databases/LAB-DB01",
+      "location": "westeurope",
+      "name": "LAB-DB01",
+      "properties": {
+        "collation": "SQL_Latin1_General_CP1_CI_AS",
+        "creationDate": "2026-01-01T00:00:00Z",
+        "status": "Online"
+      },
+      "type": "Microsoft.Sql/managedInstances/databases"
+    }
+  ]
+}

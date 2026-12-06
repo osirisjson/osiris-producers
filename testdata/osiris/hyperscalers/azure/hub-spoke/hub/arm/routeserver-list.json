@@ -1,0 +1,30 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS",
+      "kind": "RouteServer",
+      "location": "westeurope",
+      "name": "LAB-HUB-ARS",
+      "properties": {
+        "allowBranchToBranchTraffic": true,
+        "hubRoutingPreference": "ExpressRoute",
+        "provisioningState": "Succeeded",
+        "routeTable": {
+          "routes": []
+        },
+        "routingState": "Provisioned",
+        "virtualRouterAsn": 65515,
+        "virtualRouterIps": [
+          "192.0.2.132",
+          "192.0.2.133"
+        ]
+      },
+      "sku": "Standard",
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/virtualHubs"
+    }
+  ]
+}

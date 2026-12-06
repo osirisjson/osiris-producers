@@ -1,0 +1,105 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-APP",
+      "name": "LAB-SNET-APP",
+      "properties": {
+        "addressPrefix": "198.51.100.0/26",
+        "networkSecurityGroup": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-SPOKE-NSG",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded",
+        "routeTable": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/routeTables/LAB-SPOKE-RT",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        }
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
+      "name": "LAB-SNET-PE",
+      "properties": {
+        "addressPrefix": "198.51.100.64/26",
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-INTEG",
+      "name": "LAB-SNET-INTEG",
+      "properties": {
+        "addressPrefix": "198.51.100.128/27",
+        "delegations": [
+          {
+            "actions": [],
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-INTEG/delegations/LAB-DELEGATION-WEB",
+            "name": "LAB-DELEGATION-WEB",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "serviceName": "Microsoft.Web/serverFarms",
+            "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
+          }
+        ],
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-DATA",
+      "name": "LAB-SNET-DATA",
+      "properties": {
+        "addressPrefix": "198.51.100.160/27",
+        "networkSecurityGroup": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-SPOKE-NSG",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded",
+        "routeTable": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/routeTables/LAB-SPOKE-RT",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        }
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-SQLMI",
+      "name": "LAB-SNET-SQLMI",
+      "properties": {
+        "addressPrefix": "198.51.100.192/27",
+        "delegations": [
+          {
+            "actions": [],
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-SQLMI/delegations/LAB-DELEGATION-SQLMI",
+            "name": "LAB-DELEGATION-SQLMI",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "serviceName": "Microsoft.Sql/managedInstances",
+            "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
+          }
+        ],
+        "networkSecurityGroup": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-SPOKE-NSG",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded",
+        "routeTable": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/routeTables/LAB-SPOKE-RT",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        }
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    }
+  ]
+}
