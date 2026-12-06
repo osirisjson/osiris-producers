@@ -2618,6 +2618,18 @@
     ],
     "connections": [
       {
+        "id": "conn-contains-lab-hub-pe-aa01-to-lab-hub-pe-aa01-nic-6464cf9ecfe59d52",
+        "type": "contains",
+        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/privateEndpoints/LAB-HUB-PE-AA01",
+        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/networkInterfaces/LAB-HUB-PE-AA01-nic",
+        "direction": "forward",
+        "name": "LAB-HUB-PE-AA01 -> LAB-HUB-PE-AA01-nic",
+        "tags": {
+          "env": "LAB",
+          "owner": "LAB-TEAM"
+        }
+      },
+      {
         "id": "conn-contains-lab-hub-vnet-to-gatewaysubnet-376a0e766826294d",
         "type": "contains",
         "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET",
@@ -3173,30 +3185,6 @@
           ],
           "manual_approval": false
         },
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-hub-pe-aa01-to-lab-hub-pe-aa01-nic-33681f43f0945408",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/privateEndpoints/LAB-HUB-PE-AA01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/networkInterfaces/LAB-HUB-PE-AA01-nic",
-        "direction": "forward",
-        "name": "LAB-HUB-PE-AA01 -> LAB-HUB-PE-AA01-nic",
-        "tags": {
-          "env": "LAB",
-          "owner": "LAB-TEAM"
-        }
-      },
-      {
-        "id": "conn-network-lab-hub-pe-aa01-to-lab-snet-pe-f47401837d572d22",
-        "type": "network",
-        "source": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/privateEndpoints/LAB-HUB-PE-AA01",
-        "target": "azure::/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-PE",
-        "direction": "forward",
-        "name": "LAB-HUB-PE-AA01 -> LAB-SNET-PE",
         "tags": {
           "env": "LAB",
           "owner": "LAB-TEAM"

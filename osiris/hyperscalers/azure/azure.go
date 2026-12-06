@@ -229,7 +229,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 	nicPIPConns := TransformNICToPublicIPConnections(data.NetworkInterfaces, nicIDMap, publicIPIDMap)
 	//
 	// Layer 5: Private endpoints (private link connectivity)
-	peSubnetConns := TransformPrivateEndpointToSubnetConnections(data.PrivateEndpoints, subnetIDMap)
+	peSubnetConns := TransformPrivateEndpointToSubnetConnections(data.PrivateEndpoints, subnetIDMap, nicIDMap)
 	peNICConns := TransformPrivateEndpointToNICConnections(data.PrivateEndpoints, nicIDMap)
 	//
 	// Layer 6: Load balancer frontend -> public IP / subnet
