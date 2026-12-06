@@ -163,7 +163,12 @@ func TestMatchNativeOp(t *testing.T) {
 		{"network vnet list", "", false},                                               // az form without -g stays on the CLI
 		{"network nic list --resource-group LAB-RG", "", false},                        // unexpected flag
 		{"network vnet list --resource-group LAB-A --resource-group LAB-B", "", false}, // repeated flag
-		{"monitor diagnostic-settings list --resource LAB-KV01", "", false},
+		{"monitor diagnostic-settings list --resource LAB-KV01", "", false},            // not an ARM ID
+		{"monitor diagnostic-settings list --resource " + base + "/resourceGroups/LAB-RG/providers/Microsoft.KeyVault/vaults/LAB-KV01",
+			base + "/resourceGroups/LAB-RG/providers/Microsoft.KeyVault/vaults/LAB-KV01/providers/Microsoft.Insights/diagnosticSettings", true},
+		{"resource show --ids " + base + "/resourceGroups/LAB-RG/providers/Microsoft.Network/dnsResolvers/LAB-DNSR01",
+			base + "/resourceGroups/LAB-RG/providers/Microsoft.Network/dnsResolvers/LAB-DNSR01", true},
+		{"resource show --ids " + base + "/resourceGroups/LAB-RG/providers/Microsoft.Storage/storageAccounts/labst01", "", false}, // type not migrated
 		{"network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", "", false},
 	}
 	for _, tc := range cases {
@@ -298,10 +303,10 @@ func TestHybridQueryInto(t *testing.T) {
 	}
 
 	var namespaces []map[string]any
-	if err := c.queryInto("monitor diagnostic-settings list --resource LAB-KV01", &namespaces); err != nil {
+	if err := c.queryInto("network nic show-effective-route-table --name LAB-NIC01 --resource-group LAB-RG", &namespaces); err != nil {
 		t.Fatal(err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "monitor diagnostic-settings list") {
+	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "network nic show-effective-route-table") {
 		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
 	}
 }
@@ -489,7 +494,8 @@ func TestClientCertificateCredential(t *testing.T) {
 		json.Unmarshal(h, &header)
 		json.Unmarshal(c, &claims)
 		sum := sha256.Sum256(cert.Raw)
-		if header["alg"] != "RS256" || header["x5t#S256"] != base64.RawURLEncoding.EncodeToString(sum[:]) {
+		_, sha1Thumbprint := header["x5t"]
+		if header["alg"] != "PS256" || header["x5t#S256"] != base64.RawURLEncoding.EncodeToString(sum[:]) || sha1Thumbprint {
 			t.Errorf("header %v", header)
 		}
 		if claims["aud"] != endpoint || claims["iss"] != "client" || claims["sub"] != "client" {
@@ -497,7 +503,8 @@ func TestClientCertificateCredential(t *testing.T) {
 		}
 		sig, _ := base64.RawURLEncoding.DecodeString(parts[2])
 		digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-		if err := rsa.VerifyPKCS1v15(cert.PublicKey.(*rsa.PublicKey), crypto.SHA256, digest[:], sig); err != nil {
+		pss := &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash, Hash: crypto.SHA256}
+		if err := rsa.VerifyPSS(cert.PublicKey.(*rsa.PublicKey), crypto.SHA256, digest[:], sig, pss); err != nil {
 			t.Errorf("signature: %v", err)
 		}
 		io.WriteString(w, `{"access_token":"test","expires_in":"3600"}`)
@@ -1297,5 +1304,124 @@ func TestChildListAzShapes(t *testing.T) {
 	}
 	if !strings.Contains(wires[1], `"name":"LAB-WEB01/staging"`) {
 		t.Errorf("wire body must keep the slot name as ARM returns it: %s", wires[1])
+	}
+}
+
+func TestArmIDInSubscription(t *testing.T) {
+	g := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
+	resolver := g + "Microsoft.Network/dnsResolvers/LAB-DNSR01"
+	cases := []struct {
+		id, resourceType, want string
+		ok                     bool
+	}{
+		{resolver, "", resolver, true},
+		{resolver, "microsoft.network/DNSRESOLVERS", resolver, true},
+		{resolver, "Microsoft.Network/dnsForwardingRulesets", "", false},
+		{resolver + "/inboundEndpoints/LAB-IN01", "", resolver + "/inboundEndpoints/LAB-IN01", true},
+		{resolver + "/inboundEndpoints/LAB-IN01", "Microsoft.Network/dnsResolvers", "", false},
+		{g + "Microsoft.Web/sites/LAB WEB01", "", g + "Microsoft.Web/sites/LAB%20WEB01", true},
+		{"/subscriptions/00000000-0000-4000-8000-000000000099/resourceGroups/LAB-RG/providers/Microsoft.Network/dnsResolvers/LAB-DNSR01", "", "", false},
+		{g + "Microsoft.Network/dnsResolvers/..", "", "", false},
+		{g + "Microsoft.Network/dnsResolvers/LAB-DNSR01/", "", "", false},
+		{g + "Microsoft.Network/dnsResolvers", "", "", false},
+		{"LAB-KV01", "", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := armIDInSubscription(tc.id, nativeTestSub, tc.resourceType)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("%q (%q): got (%q, %v), want (%q, %v)", tc.id, tc.resourceType, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestHybridPerResourceReads(t *testing.T) {
+	g := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
+	kv := g + "Microsoft.KeyVault/vaults/LAB-KV01"
+	resolver := g + "Microsoft.Network/dnsResolvers/LAB-DNSR01"
+	vnet := g + "Microsoft.Network/virtualNetworks/LAB-VNET01"
+	ws := g + "Microsoft.OperationalInsights/workspaces/LAB-LA01"
+	bodies := map[string]string{
+		kv: `{"id":"` + kv + `","name":"LAB-KV01","type":"Microsoft.KeyVault/vaults","location":"westeurope",` +
+			`"properties":{"vaultUri":"https://lab-kv01.vault.example.com/","sku":{"family":"A","name":"standard"},"enableSoftDelete":true}}`,
+		resolver: `{"id":"` + resolver + `","name":"LAB-DNSR01","type":"Microsoft.Network/dnsResolvers",` +
+			`"properties":{"virtualNetwork":{"id":"` + vnet + `"},"provisioningState":"Succeeded"}}`,
+		kv + "/providers/Microsoft.Insights/diagnosticSettings": `{"value":[{"id":"` + kv +
+			`/providers/microsoft.insights/diagnosticSettings/LAB-DIAG01","name":"LAB-DIAG01","properties":{"workspaceId":"` + ws + `"}}]}`,
+	}
+	var got []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.RequestURI())
+		body, ok := bodies[r.URL.Path]
+		if !ok {
+			t.Errorf("unexpected request %s", r.URL.RequestURI())
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	c := NewClient(nativeTestSub, quietLogger())
+	c.armSubscriptionID = nativeTestSub
+	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
+	c.raw = newRawStore()
+	c.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("az called: %v", args)
+		return nil, "", io.EOF
+	}
+
+	vaults := []KeyVault{{ID: kv, Name: "LAB-KV01", ResourceGroup: "LAB-RG"}}
+	c.enrichKVWithShow(vaults)
+	if want := kv + "?api-version=2026-02-01"; len(got) != 1 || got[0] != want {
+		t.Errorf("keyvault show requests %v, want %s", got, want)
+	}
+	if p := vaults[0].Properties; p == nil || p.VaultURI != "https://lab-kv01.vault.example.com/" {
+		t.Errorf("keyvault show properties not decoded: %+v", p)
+	}
+	if body, _ := c.raw.get(kv); !strings.Contains(string(body), `"properties":{`) || strings.Contains(string(body), `"resourceGroup"`) {
+		t.Errorf("raw body must be the ARM object as returned: %s", body)
+	}
+	shaped, _, _, err := c.native.serve("keyvault show --name LAB-KV01 --resource-group LAB-RG", nativeTestSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(shaped), "{") || !strings.Contains(string(shaped), `"properties":{`) ||
+		!strings.Contains(string(shaped), `"resourceGroup":"LAB-RG"`) {
+		t.Errorf("keyvault show prints one object with properties nested and resourceGroup: %s", shaped)
+	}
+
+	got = nil
+	var full DNSPrivateResolver
+	if err := c.queryInto("resource show --ids "+resolver, &full); err != nil {
+		t.Fatal(err)
+	}
+	if want := resolver + "?api-version=2025-05-01"; len(got) != 1 || got[0] != want {
+		t.Errorf("resource show requests %v, want %s", got, want)
+	}
+	if full.ResourceGroup != "LAB-RG" || full.Properties == nil || full.Properties.VirtualNetwork == nil || full.Properties.VirtualNetwork.ID != vnet {
+		t.Errorf("resource show must decode as one nested object: %+v", full)
+	}
+
+	got = nil
+	data := &SubscriptionData{GraphEnvelopes: map[string]*GraphEnvelope{armKey(kv): {armID: kv}}}
+	c.collectDiagnosticSettings(data)
+	if want := kv + "/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview"; len(got) != 1 || got[0] != want {
+		t.Errorf("diagnostic settings requests %v, want %s", got, want)
+	}
+	d := data.GraphEnvelopes[armKey(kv)].DiagSettings
+	if len(d) != 1 || d[0].Name != "LAB-DIAG01" || d[0].WorkspaceID != ws {
+		t.Errorf("diagnostic setting not decoded from the ARM list: %+v", d)
+	}
+}
+
+func TestNativeSummaryNamesErrorCodes(t *testing.T) {
+	var log strings.Builder
+	n := newNativeBackend(nil, slog.New(slog.NewTextHandler(&log, nil)))
+	unsupported := &azcore.ResponseError{StatusCode: http.StatusBadRequest, ErrorCode: "ResourceTypeNotSupported"}
+	n.record("monitor diagnostic-settings list", 0, 0, unsupported)
+	n.record("monitor diagnostic-settings list", 0, 0, unsupported)
+	n.record("monitor diagnostic-settings list", 1, 1, nil)
+	n.logSummary(time.Now())
+	if !strings.Contains(log.String(), `failed=2 errors="400/ResourceTypeNotSupported=2"`) {
+		t.Errorf("summary must name the error codes: %s", log.String())
 	}
 }
