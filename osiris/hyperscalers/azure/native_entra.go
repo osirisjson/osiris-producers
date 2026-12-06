@@ -7,7 +7,7 @@
 // OAuth 2.0 flow of the Microsoft identity platform v2.0 endpoint:
 //
 //   - client credentials with a client secret
-//   - client credentials with a certificate (RS256 client assertion)
+//   - client credentials with a certificate (PS256 client assertion)
 //   - client credentials with a federated token file (workload
 //     identity)
 //   - managed identity through the instance metadata service or the
@@ -26,7 +26,6 @@ import (
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -55,6 +54,12 @@ import (
 const entraAuthorityHost = "https://login.microsoftonline.com"
 
 // imdsTokenEndpoint is the instance metadata service token endpoint.
+// The address is the fixed link-local address Azure documents for
+// the instance metadata service: it is not routable, answers only
+// inside the Azure host and the managed identity flow requires the
+// "Metadata: true" header that a browser cannot send. It is used only
+// when managed identity is selected and no App Service identity
+// endpoint is set.
 const imdsTokenEndpoint = "http://169.254.169.254/metadata/identity/oauth2/token"
 
 // tokenRenewBefore renews a cached token this long before it expires.
@@ -351,7 +356,7 @@ func newWorkloadIdentityCredential(tenant, clientID, tokenFile string) *clientCr
 	}
 }
 
-// newClientCertificateCredential signs an RS256 client assertion with
+// newClientCertificateCredential signs a PS256 client assertion with
 // the RSA key of a PEM file holding the certificate and its key.
 func newClientCertificateCredential(tenant, clientID string, pemData []byte) (*clientCredential, error) {
 	cert, key, err := parseCertificatePEM(pemData)
@@ -422,16 +427,18 @@ func parseCertificatePEM(pemData []byte) (*x509.Certificate, *rsa.PrivateKey, er
 
 func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-// clientAssertion returns a signed RS256 JWT client assertion for the
-// token endpoint aud, valid for ten minutes from now.
+// clientAssertion returns a signed JWT client assertion for the token
+// endpoint aud, valid for ten minutes from now, in the format the
+// Microsoft identity platform documents for certificate credentials:
+// PS256 (RSASSA-PSS with SHA-256, salt length equal to the hash
+// length) and the certificate identified by its SHA-256 thumbprint
+// (x5t#S256).
 func clientAssertion(cert *x509.Certificate, key *rsa.PrivateKey, clientID, aud string, now time.Time) (string, error) {
-	sha1Print := sha1.Sum(cert.Raw)
-	sha256Print := sha256.Sum256(cert.Raw)
+	thumbprint := sha256.Sum256(cert.Raw)
 	header, err := json.Marshal(map[string]string{
-		"alg":      "RS256",
+		"alg":      "PS256",
 		"typ":      "JWT",
-		"x5t":      b64url(sha1Print[:]),
-		"x5t#S256": b64url(sha256Print[:]),
+		"x5t#S256": b64url(thumbprint[:]),
 	})
 	if err != nil {
 		return "", err
@@ -454,7 +461,7 @@ func clientAssertion(cert *x509.Certificate, key *rsa.PrivateKey, clientID, aud 
 	}
 	signing := b64url(header) + "." + b64url(claims)
 	digest := sha256.Sum256([]byte(signing))
-	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	sig, err := rsa.SignPSS(rand.Reader, key, crypto.SHA256, digest[:], &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash})
 	if err != nil {
 		return "", fmt.Errorf("signing client assertion: %w", err)
 	}
