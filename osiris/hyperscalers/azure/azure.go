@@ -1073,6 +1073,11 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 	// fetching independently.
 	if len(cfg.Targets) > 0 {
 		tmpClient := NewClient(cfg.Targets[0].SubscriptionID, logger)
+		native, err := newNativeBackendFromEnv(logger)
+		if err != nil {
+			return err
+		}
+		tmpClient.native = native
 		var entities []MGEntity
 		if err := tmpClient.queryTenant("account management-group entities list", &entities); err != nil {
 			logger.Warn("pre-fetch of management group entities failed, will retry per subscription", "error", err)

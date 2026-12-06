@@ -521,9 +521,16 @@ type nativeBackend struct {
 	// backend of a process (see native_account.go).
 	dir *subscriptionDirectory
 
+	// graph reads Microsoft Graph (principal names), nil when no Graph
+	// transport could be built.
+	graph *graphTransport
+
 	mu     sync.Mutex
 	stats  map[string]*nativeStat
 	azLeft map[string]int // az command families still served by the CLI
+	// directoryObjects are the directory objects of the last principal
+	// name lookup, by lower-case object ID.
+	directoryObjects map[string]json.RawMessage
 }
 
 var (
@@ -533,6 +540,7 @@ var (
 	nativeHome     *armTransport
 	nativeWho      string // principal the native path signs in as, for the log
 	nativeDir      *subscriptionDirectory
+	nativeGraph    *graphTransport
 )
 
 // newNativeBackendFromEnv returns the hybrid backend when
@@ -559,6 +567,11 @@ func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
 		}
 		nativeHome = t
 		nativeDir = &subscriptionDirectory{forTenant: tenantTransports(nativeCred, t)}
+		g, err := newGraphTransport(nativeCred, graphEndpoint, nil)
+		if err != nil {
+			return nil, err
+		}
+		nativeGraph = g
 	}
 	if nativeWho == "" {
 		nativeWho = signedInAs(context.Background(), nativeCred)
@@ -567,6 +580,7 @@ func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
 		"auth", effectiveAuthMethod(envLookup(envAuth)), "signed_in_as", nativeWho, "native_commands", len(nativeOps))
 	n := newNativeBackend(nativeHome, logger)
 	n.dir = nativeDir
+	n.graph = nativeGraph
 	return n, nil
 }
 
@@ -621,6 +635,13 @@ func newNativeBackend(t *armTransport, logger *slog.Logger) *nativeBackend {
 func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled bool, err error) {
 	if n == nil {
 		return nil, nil, false, nil
+	}
+	if strings.Join(strings.Fields(command), " ") == "role assignment list --all" {
+		if !isGUID(sub) {
+			return nil, nil, true, fmt.Errorf("native role assignment list: subscription %q is not a subscription ID (GUID)", sub)
+		}
+		shaped, wire, err = n.roleAssignments(sub)
+		return shaped, wire, true, err
 	}
 	op, path, ok := matchNativeOp(command, sub)
 	if ok && !isGUID(sub) {
