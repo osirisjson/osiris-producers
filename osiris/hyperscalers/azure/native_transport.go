@@ -30,12 +30,40 @@ import (
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/runtime"
 )
 
-// armRequestTimeout bounds one ARM page request, matching the per-call
-// deadline of the Azure CLI path.
-const armRequestTimeout = 120 * time.Second
+// armRequestTimeout bounds one try of an ARM or Microsoft Graph
+// request, matching the per-call deadline of the Azure CLI path.
+// armCallTimeout bounds a request with all its retries.
+const (
+	armRequestTimeout = 120 * time.Second
+	armCallTimeout    = 15 * time.Minute
+)
+
+// Retry budget of the ARM and Microsoft Graph pipelines, the defaults
+// of the Azure SDK behind the Azure CLI: up to 10 retries of throttled
+// (429) and transient (408, 5xx) responses, waiting as long as
+// Retry-After asks up to 120 seconds, exponential backoff otherwise.
+const (
+	armMaxRetries    = 10
+	armMaxRetryDelay = 120 * time.Second
+)
+
+// setRetryDefaults applies the retry budget to o unless a caller (a
+// test) set its own.
+func setRetryDefaults(o *policy.ClientOptions) {
+	if o.Retry.MaxRetries == 0 {
+		o.Retry.MaxRetries = armMaxRetries
+	}
+	if o.Retry.MaxRetryDelay == 0 {
+		o.Retry.MaxRetryDelay = armMaxRetryDelay
+	}
+	if o.Retry.TryTimeout == 0 {
+		o.Retry.TryTimeout = armRequestTimeout
+	}
+}
 
 // armMaxPages stops a nextLink loop that never ends.
 const armMaxPages = 10000
@@ -55,6 +83,7 @@ func newARMTransport(cred azcore.TokenCredential, opts *arm.ClientOptions) (*arm
 	if opts.Telemetry.ApplicationID == "" {
 		opts.Telemetry.ApplicationID = "osirisjson-producer"
 	}
+	setRetryDefaults(&opts.ClientOptions)
 	client, err := arm.NewClient("osirisjson-producer-azure", "v"+generatorVersion, cred, opts)
 	if err != nil {
 		return nil, fmt.Errorf("creating ARM client: %w", err)
@@ -208,8 +237,56 @@ func (t *armTransport) post(ctx context.Context, path, apiVersion string, body a
 	return t.send(ctx, http.MethodPost, u, body, nil)
 }
 
+// armPollFrequency is the wait between polls of a long-running ARM
+// action when the response carries no Retry-After.
+var armPollFrequency = 5 * time.Second
+
+// postAction invokes a read-only ARM action (POST, no body) that may
+// run as a long-running operation and returns its result: the body of
+// a 200 response, or after a 202 the body read from the URL the
+// operation names, polled until it ends (final state via Location, as
+// the Azure CLI does). A polling URL that leaves the ARM endpoint host
+// is rejected so the bearer token is never sent elsewhere.
+func (t *armTransport) postAction(ctx context.Context, path, apiVersion string) (json.RawMessage, error) {
+	u, err := t.resolve(path, apiVersion)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, armCallTimeout)
+	defer cancel()
+	req, err := runtime.NewRequest(ctx, http.MethodPost, u)
+	if err != nil {
+		return nil, err
+	}
+	req.Raw().Header.Set("Accept", "application/json")
+	resp, err := t.pipeline.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return runtime.Payload(resp)
+	case http.StatusAccepted:
+	default:
+		return nil, runtime.NewResponseError(resp)
+	}
+	for _, h := range []string{"Location", "Azure-AsyncOperation", "Operation-Location"} {
+		if link := resp.Header.Get(h); link != "" {
+			if _, err := t.checkNextLink(link); err != nil {
+				return nil, fmt.Errorf("ARM action %s: %s: %w", path, h, err)
+			}
+		}
+	}
+	poller, err := runtime.NewPoller(resp, t.pipeline,
+		&runtime.NewPollerOptions[json.RawMessage]{FinalStateVia: runtime.FinalStateViaLocation})
+	if err != nil {
+		return nil, fmt.Errorf("ARM action %s: %w", path, err)
+	}
+	return poller.PollUntilDone(ctx, &runtime.PollUntilDoneOptions{Frequency: armPollFrequency})
+}
+
 func (t *armTransport) send(ctx context.Context, method, rawURL string, body any, header http.Header) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, armRequestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, armCallTimeout)
 	defer cancel()
 	req, err := runtime.NewRequest(ctx, method, rawURL)
 	if err != nil {

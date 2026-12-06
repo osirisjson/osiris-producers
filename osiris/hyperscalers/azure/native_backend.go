@@ -543,6 +543,12 @@ var (
 	nativeGraph    *graphTransport
 )
 
+// hybridAcquisition reports whether OSIRIS_AZURE_ACQUISITION selects
+// the hybrid backend.
+func hybridAcquisition() bool {
+	return strings.EqualFold(strings.TrimSpace(envLookup(envAcquisition)), "hybrid")
+}
+
 // newNativeBackendFromEnv returns the hybrid backend when
 // OSIRIS_AZURE_ACQUISITION=hybrid, nil when the variable is empty or
 // "az", and an error for any other value or a credential failure.
@@ -642,6 +648,9 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		}
 		shaped, wire, err = n.roleAssignments(sub)
 		return shaped, wire, true, err
+	}
+	if out, handled, err := n.effectiveRoutes(command, sub); handled {
+		return out, out, true, err
 	}
 	op, path, ok := matchNativeOp(command, sub)
 	if ok && !isGUID(sub) {
