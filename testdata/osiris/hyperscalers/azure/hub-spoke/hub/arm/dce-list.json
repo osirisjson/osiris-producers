@@ -1,0 +1,27 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Insights/dataCollectionEndpoints/LAB-HUB-DCE01",
+      "location": "westeurope",
+      "name": "LAB-HUB-DCE01",
+      "properties": {
+        "configurationAccess": {
+          "endpoint": "https://lab-hub-dce01.example.com"
+        },
+        "immutableId": "dce-00000000000000000000000000000001",
+        "logsIngestion": {
+          "endpoint": "https://lab-hub-dce01.example.com"
+        },
+        "networkAcls": {
+          "publicNetworkAccess": "Disabled"
+        },
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/dataCollectionEndpoints"
+    }
+  ]
+}

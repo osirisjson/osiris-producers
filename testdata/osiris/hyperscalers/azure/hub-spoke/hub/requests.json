@@ -1,0 +1,334 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/subscriptions",
+      "api_version": "2022-12-01",
+      "file": "arm/subscriptions.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Automation/automationAccounts",
+      "api_version": "2021-06-22",
+      "file": "arm/automation-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Compute/virtualMachineScaleSets",
+      "api_version": "2024-11-01",
+      "file": "arm/vmss-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Compute/virtualMachines",
+      "api_version": "2026-04-01",
+      "file": "arm/vm-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Insights/actionGroups",
+      "api_version": "2024-10-01-preview",
+      "file": "arm/action-group-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Insights/dataCollectionEndpoints",
+      "api_version": "2023-03-11",
+      "file": "arm/dce-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Insights/dataCollectionRules",
+      "api_version": "2023-03-11",
+      "file": "arm/dcr-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Insights/metricAlerts",
+      "api_version": "2018-03-01",
+      "file": "arm/metric-alert-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Logic/workflows",
+      "api_version": "2019-05-01",
+      "file": "arm/logic-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/expressRouteCircuits",
+      "api_version": "2022-01-01",
+      "file": "arm/express-route-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/loadBalancers",
+      "api_version": "2025-07-01",
+      "file": "arm/lb-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/networkInterfaces",
+      "api_version": "2023-11-01",
+      "file": "arm/nic-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/networkSecurityGroups",
+      "api_version": "2022-01-01",
+      "file": "arm/nsg-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/privateEndpoints",
+      "api_version": "2025-05-01",
+      "file": "arm/private-endpoint-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/publicIPAddresses",
+      "api_version": "2025-07-01",
+      "file": "arm/public-ip-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/publicIPPrefixes",
+      "api_version": "2024-07-01",
+      "file": "arm/public-ip-prefix-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Network/virtualHubs",
+      "api_version": "2022-01-01",
+      "file": "arm/routeserver-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.OperationalInsights/workspaces",
+      "api_version": "2025-02-01",
+      "file": "arm/la-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.RecoveryServices/vaults",
+      "api_version": "2026-05-01",
+      "file": "arm/rsv-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.ServiceBus/namespaces",
+      "api_version": "2026-01-01",
+      "file": "arm/servicebus-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/providers/Microsoft.Storage/storageAccounts",
+      "api_version": "2025-08-01",
+      "file": "arm/storage-account-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.KeyVault/vaults/LAB-HUB-KV01",
+      "api_version": "2026-02-01",
+      "file": "arm/keyvault-show-hub.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.KeyVault/vaults/LAB-HUB-KV01/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-kv.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.OperationalInsights/workspaces/LAB-HUB-LA01/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-la.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.RecoveryServices/vaults/LAB-HUB-RSV01/backupProtectedItems",
+      "api_version": "2025-02-01",
+      "file": "arm/backup-item-list-hub.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.RecoveryServices/vaults/LAB-HUB-RSV01/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-rsv.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.ServiceBus/namespaces/LAB-HUB-SB01/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-sb.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/connections",
+      "api_version": "2025-01-01",
+      "file": "arm/connection-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/loadBalancers/LAB-HUB-ILB/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-ilb.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-HUB-NSG/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-nsg.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPAddresses/LAB-HUB-ARS-PIP/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-pip.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/routeTables",
+      "api_version": "2025-07-01",
+      "file": "arm/route-table-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS/bgpConnections",
+      "api_version": "2024-05-01",
+      "file": "arm/routeserver-peers.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS/ipConfigurations",
+      "api_version": "2023-09-01",
+      "file": "arm/routeserver-ipconfigs.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworkGateways",
+      "api_version": "2025-01-01",
+      "file": "arm/vnet-gateway-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks",
+      "api_version": "2025-07-01",
+      "file": "arm/vnet-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/providers/Microsoft.Insights/diagnosticSettings",
+      "api_version": "2021-05-01-preview",
+      "file": "arm/diag-vnet.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets",
+      "api_version": "2024-05-01",
+      "file": "arm/subnet-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/virtualNetworkPeerings",
+      "api_version": "2024-05-01",
+      "file": "arm/peering-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Compute/disks",
+      "api_version": "2025-01-02",
+      "file": "arm/disk-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resourcegroups",
+      "api_version": "2024-11-01",
+      "file": "arm/group-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Insights%2Fautoscalesettings%27",
+      "file": "arm/listed-autoscale.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Network%2FdnsForwardingRulesets%27",
+      "file": "arm/listed-dnsruleset.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Network%2FdnsResolvers%27",
+      "file": "arm/listed-dnsresolver.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.StreamAnalytics%2Fstreamingjobs%27",
+      "file": "arm/listed-streamanalytics.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2024-11-01",
+      "query": "%24expand=createdTime%2CchangedTime%2CprovisioningState&%24filter=resourceType+eq+%27Microsoft.Web%2Fconnections%27",
+      "file": "arm/listed-apiconn.json"
+    },
+    {
+      "method": "GET",
+      "path": "/subscriptions/00000000-0000-4000-8000-000000000011/resources",
+      "api_version": "2015-11-01",
+      "query": "%24filter=resourceType+eq+%27Microsoft.KeyVault%2Fvaults%27",
+      "file": "arm/keyvault-list.json"
+    },
+    {
+      "method": "GET",
+      "path": "/tenants",
+      "api_version": "2022-12-01",
+      "file": "arm/tenants.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.Management/getEntities",
+      "api_version": "2021-04-01",
+      "file": "arm/mg-entities.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "networkwatchers/flowlogs",
+      "file": "arm/graph-flowlogs.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "powerState = tostring",
+      "file": "arm/graph-vm-power.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "| project id, kind, sku, identity",
+      "file": "arm/graph-envelopes.json"
+    },
+    {
+      "method": "POST",
+      "path": "/providers/Microsoft.ResourceGraph/resources",
+      "api_version": "2021-03-01",
+      "body_contains": "| project id, properties",
+      "file": "arm/graph-listed-properties.json"
+    }
+  ],
+  "subscription": "00000000-0000-4000-8000-000000000011",
+  "subscription_name": "LAB-HUB-SUB"
+}

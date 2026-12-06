@@ -1,0 +1,104 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-NVA",
+      "name": "LAB-SNET-NVA",
+      "properties": {
+        "addressPrefix": "192.0.2.0/27",
+        "networkSecurityGroup": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-HUB-NSG",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        },
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-MGMT",
+      "name": "LAB-SNET-MGMT",
+      "properties": {
+        "addressPrefix": "192.0.2.32/27",
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded",
+        "routeTable": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourcegroups/rg-lab-hub-net/providers/Microsoft.Network/routeTables/LAB-HUB-RT-MGMT",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        }
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-PE",
+      "name": "LAB-SNET-PE",
+      "properties": {
+        "addressPrefix": "192.0.2.64/27",
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-DNSIN",
+      "name": "LAB-SNET-DNSIN",
+      "properties": {
+        "addressPrefix": "192.0.2.96/28",
+        "delegations": [
+          {
+            "actions": [],
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-DNSIN/delegations/LAB-DELEGATION-DNS",
+            "name": "LAB-DELEGATION-DNS",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-HUB-NET",
+            "serviceName": "Microsoft.Network/dnsResolvers",
+            "type": "Microsoft.Network/virtualNetworks/subnets/delegations"
+          }
+        ],
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/RouteServerSubnet",
+      "name": "RouteServerSubnet",
+      "properties": {
+        "addressPrefix": "192.0.2.128/27",
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/LAB-SNET-VMSS",
+      "name": "LAB-SNET-VMSS",
+      "properties": {
+        "addressPrefix": "192.0.2.160/27",
+        "networkSecurityGroup": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/networkSecurityGroups/LAB-HUB-NSG",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        },
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworks/LAB-HUB-VNET/subnets/GatewaySubnet",
+      "name": "GatewaySubnet",
+      "properties": {
+        "addressPrefix": "192.0.2.224/27",
+        "privateEndpointNetworkPolicies": "Disabled",
+        "privateLinkServiceNetworkPolicies": "Enabled",
+        "provisioningState": "Succeeded"
+      },
+      "type": "Microsoft.Network/virtualNetworks/subnets"
+    }
+  ]
+}

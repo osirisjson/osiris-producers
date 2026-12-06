@@ -1,0 +1,232 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Network/networkInterfaces/LAB-APP01-nic",
+      "location": "westeurope",
+      "name": "LAB-APP01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "applicationSecurityGroups": [
+              {
+                "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/applicationSecurityGroups/LAB-ASG-APP",
+                "resourceGroup": "RG-LAB-SPOKE-NET"
+              }
+            ],
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Network/networkInterfaces/LAB-APP01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.4",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Static",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-APP",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-APP",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "provisioningState": "Succeeded",
+        "virtualMachine": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Compute/virtualMachines/LAB-APP01",
+          "resourceGroup": "RG-LAB-SPOKE-APP"
+        }
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Network/networkInterfaces/LAB-SQLVM01-nic",
+      "location": "westeurope",
+      "name": "LAB-SQLVM01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Network/networkInterfaces/LAB-SQLVM01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.164",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Static",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-DATA",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-DATA",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "provisioningState": "Succeeded",
+        "virtualMachine": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-DATA/providers/Microsoft.Compute/virtualMachines/LAB-SQLVM01",
+          "resourceGroup": "RG-LAB-SPOKE-DATA"
+        }
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-WEB01-nic",
+      "location": "westeurope",
+      "name": "LAB-PE-WEB01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-WEB01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.68",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Dynamic",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "privateEndpoint": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-WEB01",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-KV01-nic",
+      "location": "westeurope",
+      "name": "LAB-PE-KV01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-KV01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.69",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Dynamic",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "privateEndpoint": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-KV01",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-SA01-nic",
+      "location": "westeurope",
+      "name": "LAB-PE-SA01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-SA01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.70",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Dynamic",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "privateEndpoint": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-SA01",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-ACR01-nic",
+      "location": "westeurope",
+      "name": "LAB-PE-ACR01-nic",
+      "properties": {
+        "enableAcceleratedNetworking": false,
+        "enableIPForwarding": false,
+        "ipConfigurations": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/networkInterfaces/LAB-PE-ACR01-nic/ipConfigurations/ipconfig1",
+            "name": "ipconfig1",
+            "primary": true,
+            "privateIPAddress": "198.51.100.71",
+            "privateIPAddressVersion": "IPv4",
+            "privateIPAllocationMethod": "Dynamic",
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-NET",
+            "subnet": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/virtualNetworks/LAB-SPOKE-VNET/subnets/LAB-SNET-PE",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "type": "Microsoft.Network/networkInterfaces/ipConfigurations"
+          }
+        ],
+        "primary": true,
+        "privateEndpoint": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
+          "resourceGroup": "RG-LAB-SPOKE-NET"
+        },
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/networkInterfaces"
+    }
+  ]
+}

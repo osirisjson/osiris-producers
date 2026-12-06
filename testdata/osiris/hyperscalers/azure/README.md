@@ -1,11 +1,12 @@
 # OSIRIS JSON Microsoft Azure producer fixtures
 
-Synthetic Azure CLI responses and the OSIRIS JSON documents the
-Microsoft Azure producer (`osiris/hyperscalers/azure`) is expected to
-emit from them. `TestGolden` in `golden_test.go` answers every `az`
-command the producer issues from these files (no `az` binary, no
-network), runs the full collection and transform pipeline with a fixed
-clock and compares the emitted document byte for byte with
+Synthetic Azure Resource Manager (ARM) responses and the OSIRIS JSON
+documents the Microsoft Azure producer (`osiris/hyperscalers/azure`) is
+expected to emit from them. `TestGolden` in `golden_test.go` serves
+every ARM, Resource Graph and Microsoft Graph request the producer
+sends from these files over a local HTTPS test server (no Azure access,
+no network), runs the full collection and transform pipeline with a
+fixed clock and compares the emitted document byte for byte with
 `purpose/golden_<purpose>.json`. It also runs each subscription twice
 to assert identical output and checks that no credential planted in
 the inputs is emitted.
@@ -18,42 +19,38 @@ compared on its own:
 
 ```text
 <scenario>/<subscription>/
-  commands.json                 # maps az command lines to az/ files
-  az/<command>.json             # JSON as returned by the az CLI
+  requests.json                 # maps requests to arm/ files
+  arm/<name>.json               # response body as returned by ARM
   purpose/
     golden_documentation.json   # expected document at --purpose documentation
     golden_audit.json           # expected document at --purpose audit,
                                   with --include-raw-body
 ```
 
-`commands.json` holds an ordered list of rules. A rule with `prefix`
-matches a command line that starts with it (for example
-`network nic list`, or `disk list --resource-group RG-LAB-HUB-NVA` for a
-per resource group command); a rule with `contains` matches a fragment
-of a Resource Graph query or an `az rest` URL. The first matching rule
-wins. A rule without a `file`, and any command no rule matches, answers
-an empty result (`[]`, `{}` for `show` commands, an empty page for
-`graph query` and `rest`).
+`requests.json` names the exported subscription (`subscription`,
+`subscription_name`) and lists the requests that have a response file:
+`method`, `path` (compared without case), `query` (the query members
+other than `api-version`, for example a `$filter`), `api_version` (the
+version the request must carry) and, for a Resource Graph query,
+`body_contains` (a fragment of the query). The first matching entry
+wins. Any other request answers an empty result (an empty `value` list,
+an empty Resource Graph page).
 
-Every input follows the JSON shape of the az CLI 2.x list and show
-commands, including the shapes that differ from the ARM REST API: flat
-objects without a `properties` member (`az vmss list`, `az sql mi
-list`, `az sql vm list`, `az monitor data-collection rule list`, `az
-webapp list`, `az appservice plan list`), `properties: null` from `az
-resource list` (filled from one Resource Graph query) and list output
-without vault properties (`az keyvault list`, completed by `az keyvault
-show`). Member names keep the az CLI casing (`privateIPAddress`,
-`diskSizeGB`, `frontendIPConfigurations`). Some references spell an
-ARM ID with a different case than the resource itself (resource group
-segment, whole ID lower case), as Azure does.
+Every response follows the ARM REST API wire shape: list operations
+return `{"value": [...]}`, resource members sit under `properties`, and
+the generic resource list returns items without `properties` (filled
+from one Resource Graph query). Some references spell an ARM ID with a
+different case than the resource itself (resource group segment, whole
+ID lower case), as Azure does.
 
 ## hub-spoke scenario
 
 A hub-and-spoke landing zone: two subscriptions in one tenant
 (`LAB-TENANT`), each exported as its own document, `westeurope`, three
 resource groups each. Both subscriptions answer the same tenant-wide
-inputs (management group entities, `az account list --all`, ARM tenants
-API), so each document names the other subscription without reading it.
+inputs (management group entities, the subscription list, the ARM
+tenants API), so each document names the other subscription without
+reading it.
 
 `hub/` (`LAB-HUB-SUB`, management group `LAB-MG-PLATFORM`):
 
@@ -121,7 +118,7 @@ checks they enable:
   access key and the ExpressRoute service key;
 - the subscription catalog cases in the hub: a Key Vault firewall
   subnet in a second tenant's subscription (named by
-  `az account list --all`, its tenant by the ARM tenants API) and a
+  the subscription list, its tenant by the ARM tenants API) and a
   storage firewall subnet in a subscription no source names.
 
 The scenario deliberately omit VPN gateways, Azure Firewall, Application

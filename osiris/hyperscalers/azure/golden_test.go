@@ -4,12 +4,13 @@
 // Each scenario under testdata/osiris/hyperscalers/azure/<scenario>/
 // covers one synthetic subscription, or one per subdirectory
 // (<scenario>/<subscription>/) when the scenario spans several
-// subscriptions exported as separate documents. az/*.json hold the
-// JSON the az CLI returns for each command and commands.json maps
-// commands to those files: the first rule whose "prefix" starts the
-// command line, or whose "contains" (used for Resource Graph queries)
-// occurs in it, wins; a rule without a file and any unmatched command
-// answer an empty result.
+// subscriptions exported as separate documents. arm/*.json hold the
+// Azure Resource Manager (and Resource Graph) response bodies and
+// requests.json maps requests to them: method, path (compared without
+// case), the query members other than api-version, and for a Resource
+// Graph query a fragment of the request body. A matched request must
+// carry the api-version of its entry. Any other request answers an
+// empty result.
 // The full Collect pipeline runs against them with a fixed clock, once
 // per --purpose flag and the document must match
 // purpose/golden_<purpose>.json byte for byte, be identical across two
@@ -25,7 +26,10 @@ package azure
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -39,45 +43,68 @@ import (
 
 const goldenRoot = "../../../testdata/osiris/hyperscalers/azure"
 
-// fixtureAZ returns an az executor answering from a scenario directory.
-func fixtureAZ(t *testing.T, dir string) func([]string) ([]byte, string, error) {
+// scenarioRequests is the requests.json of a scenario subscription.
+type scenarioRequests struct {
+	Subscription     string `json:"subscription"`
+	SubscriptionName string `json:"subscription_name"`
+	Requests         []struct {
+		Method       string `json:"method"`
+		Path         string `json:"path"`
+		Query        string `json:"query"`
+		APIVersion   string `json:"api_version"`
+		BodyContains string `json:"body_contains"`
+		File         string `json:"file"`
+	} `json:"requests"`
+}
+
+// loadScenario reads the requests.json of a scenario directory.
+func loadScenario(t *testing.T, dir string) scenarioRequests {
 	t.Helper()
-	var manifest struct {
-		Rules []struct {
-			Prefix   string  `json:"prefix"`
-			Contains string  `json:"contains"`
-			File     *string `json:"file"`
-		} `json:"rules"`
+	var sc scenarioRequests
+	if err := json.Unmarshal(testharness.LoadFixture(t, filepath.Join(dir, "requests.json")), &sc); err != nil {
+		t.Fatalf("requests.json: %v", err)
 	}
-	if err := json.Unmarshal(testharness.LoadFixture(t, filepath.Join(dir, "commands.json")), &manifest); err != nil {
-		t.Fatalf("commands.json: %v", err)
-	}
+	return sc
+}
+
+// fixtureServer serves the Azure Resource Manager and Microsoft Graph
+// requests of a scenario directory. intercept, when set, sees every
+// request first and answers it by returning true.
+func fixtureServer(t *testing.T, dir string, intercept func(w http.ResponseWriter, r *http.Request) bool) *httptest.Server {
+	t.Helper()
+	sc := loadScenario(t, dir)
 	files := map[string][]byte{}
-	for _, r := range manifest.Rules {
-		if r.File != nil {
-			files[*r.File] = testharness.LoadFixture(t, filepath.Join(dir, *r.File))
-		}
+	for _, r := range sc.Requests {
+		files[r.File] = testharness.LoadFixture(t, filepath.Join(dir, r.File))
 	}
-	return func(args []string) ([]byte, string, error) {
-		line := strings.Join(args, " ")
-		for _, r := range manifest.Rules {
-			if (r.Prefix != "" && strings.HasPrefix(line, r.Prefix+" ")) || (r.Contains != "" && strings.Contains(line, r.Contains)) {
-				if r.File != nil {
-					return files[*r.File], "", nil
-				}
-				break
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if intercept != nil && intercept(w, r) {
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		query := r.URL.Query()
+		apiVersion := query.Get("api-version")
+		query.Del("api-version")
+		for _, rule := range sc.Requests {
+			want, _ := url.ParseQuery(rule.Query)
+			if rule.Method != r.Method || !strings.EqualFold(rule.Path, r.URL.Path) || want.Encode() != query.Encode() ||
+				!strings.Contains(string(body), rule.BodyContains) {
+				continue
 			}
+			if rule.APIVersion != "" && rule.APIVersion != apiVersion {
+				t.Errorf("%s %s: api-version %q, want %q", r.Method, r.URL.Path, apiVersion, rule.APIVersion)
+			}
+			w.Write(files[rule.File])
+			return
 		}
-		switch {
-		case args[0] == "graph":
-			return []byte(`{"count":0,"data":[]}`), "", nil
-		case args[0] == "rest":
-			return []byte(`{"value":[]}`), "", nil
-		case strings.Contains(line, " show"):
-			return []byte(`{}`), "", nil
+		if r.Method == http.MethodPost && strings.EqualFold(r.URL.Path, resourceGraphPath) {
+			io.WriteString(w, `{"totalRecords":0,"count":0,"resultTruncated":"false","data":[]}`)
+			return
 		}
-		return []byte(`[]`), "", nil
-	}
+		io.WriteString(w, `{"value":[]}`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 // collectScenario runs Collect for a scenario with a fixed clock.
@@ -86,22 +113,22 @@ func collectScenario(t *testing.T, dir, purpose string, rawBody bool) *sdk.Docum
 	return collectScenarioWith(t, dir, purpose, rawBody, nil)
 }
 
-// collectScenarioWith is collectScenario with an optional wrapper
-// around the fixture executor (to make a command fail, for example).
-func collectScenarioWith(t *testing.T, dir, purpose string, rawBody bool, wrap func(func([]string) ([]byte, string, error)) func([]string) ([]byte, string, error)) *sdk.Document {
+// collectScenarioWith is collectScenario with an optional request
+// interceptor (to make a request fail, for example).
+func collectScenarioWith(t *testing.T, dir, purpose string, rawBody bool, intercept func(w http.ResponseWriter, r *http.Request) bool) *sdk.Document {
 	t.Helper()
 	clock := func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 	ctx := testharness.NewTestContext(t, testharness.WithClock(clock))
-	var acct SubscriptionInfo
-	if err := json.Unmarshal(testharness.LoadFixture(t, filepath.Join(dir, "az", "account-show.json")), &acct); err != nil {
-		t.Fatal(err)
+	sc := loadScenario(t, dir)
+	srv := fixtureServer(t, dir, intercept)
+	client := NewClient(sc.Subscription, ctx.Logger)
+	client.native = newNativeBackend(testTransport(t, srv), ctx.Logger)
+	client.native.graph = testGraphTransport(t, srv)
+	client.azExec = func(args []string) ([]byte, string, error) {
+		t.Errorf("Azure CLI called: %v", args)
+		return nil, "", io.EOF
 	}
-	client := NewClient(acct.SubscriptionID, ctx.Logger)
-	client.azExec = fixtureAZ(t, dir)
-	if wrap != nil {
-		client.azExec = wrap(client.azExec)
-	}
-	p := NewProducer(SubscriptionTarget{SubscriptionID: acct.SubscriptionID, SubscriptionName: acct.DisplayName},
+	p := NewProducer(SubscriptionTarget{SubscriptionID: sc.Subscription, SubscriptionName: sc.SubscriptionName},
 		&Config{Purpose: purpose, IncludeRawBody: rawBody})
 	p.client = client
 	doc, err := p.Collect(ctx)
@@ -111,13 +138,13 @@ func collectScenarioWith(t *testing.T, dir, purpose string, rawBody bool, wrap f
 	return doc
 }
 
-// scenarioManifests returns every commands.json under goldenRoot: one
-// per single-subscription scenario (<scenario>/commands.json) and one
+// scenarioManifests returns every requests.json under goldenRoot: one
+// per single-subscription scenario (<scenario>/requests.json) and one
 // per subscription of a multi-subscription scenario
-// (<scenario>/<subscription>/commands.json).
+// (<scenario>/<subscription>/requests.json).
 func scenarioManifests() ([]string, error) {
 	var out []string
-	for _, pattern := range []string{"*/commands.json", "*/*/commands.json"} {
+	for _, pattern := range []string{"*/requests.json", "*/*/requests.json"} {
 		m, err := filepath.Glob(filepath.Join(goldenRoot, pattern))
 		if err != nil {
 			return nil, err
@@ -395,23 +422,21 @@ func assertProviderIdentity(t *testing.T, doc *sdk.Document) {
 // resource, connection and group ID of the normal run.
 func TestGoldenTenantNameUnavailable(t *testing.T) {
 	dir := hubDir
-	fail := func(next func([]string) ([]byte, string, error)) func([]string) ([]byte, string, error) {
-		return func(args []string) ([]byte, string, error) {
-			line := strings.Join(args, " ")
-			if strings.Contains(line, "/tenants?api-version") {
-				return nil, "ERROR: (AuthorizationFailed) not allowed", errors.New("exit status 1")
-			}
-			out, stderr, err := next(args)
-			if strings.HasPrefix(line, "account show") && err == nil {
-				// An az version that does not report tenantDisplayName.
-				var m map[string]any
-				if json.Unmarshal(out, &m) == nil {
-					delete(m, "tenantDisplayName")
-					out, _ = json.Marshal(m)
-				}
-			}
-			return out, stderr, err
+	// The tenants API returns the tenant IDs without display names.
+	fail := func(w http.ResponseWriter, r *http.Request) bool {
+		if !strings.EqualFold(r.URL.Path, "/tenants") {
+			return false
 		}
+		var page struct {
+			Value []map[string]any `json:"value"`
+		}
+		json.Unmarshal(testharness.LoadFixture(t, filepath.Join(dir, "arm", "tenants.json")), &page)
+		for _, tn := range page.Value {
+			delete(tn, "displayName")
+			delete(tn, "defaultDomain")
+		}
+		json.NewEncoder(w).Encode(page)
+		return true
 	}
 	with := collectScenario(t, dir, "audit", true)
 	without := collectScenarioWith(t, dir, "audit", true, fail)
@@ -460,12 +485,12 @@ func TestGoldenTenantNameUnavailable(t *testing.T) {
 // tenant record does not repeat its key, scope.accounts holds only the
 // exported subscription and each kind of reference is resolved only
 // from authoritative evidence:
-//   - 0011 exported (named by az account show);
+//   - 0011 exported (named by the subscription list).
 //   - 0012 same-tenant foreign reference, the spoke (peering stub;
-//     named by the management group entity list);
-//   - 0014 cross-tenant foreign reference (Key Vault firewall subnet;
-//     named by az account list --all, its own tenant named by the
-//     tenants API);
+//     named by the management group entity list).
+//   - 0014 cross-tenant foreign reference (Key Vault firewall subnet.
+//     named by the subscription list, its own tenant named by the
+//     tenants API).
 //   - 0015 unresolved reference (storage firewall subnet; no source:
 //     coverage only).
 func TestGoldenSubscriptionCatalog(t *testing.T) {

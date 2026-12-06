@@ -1,0 +1,34 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS/bgpConnections/LAB-PEER-NVA01",
+      "name": "LAB-PEER-NVA01",
+      "properties": {
+        "connectionState": "Connected",
+        "peerAsn": 64512,
+        "peerIp": "192.0.2.4",
+        "provisioningState": "Succeeded"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS/bgpConnections/LAB-PEER-NVA02",
+      "name": "LAB-PEER-NVA02",
+      "properties": {
+        "connectionState": "Connected",
+        "peerAsn": 64512,
+        "peerIp": "192.0.2.5",
+        "provisioningState": "Succeeded"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS/bgpConnections/LAB-PEER-UNKNOWN",
+      "name": "LAB-PEER-UNKNOWN",
+      "properties": {
+        "connectionState": "Connected",
+        "peerAsn": 64513,
+        "peerIp": "192.0.2.40",
+        "provisioningState": "Succeeded"
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.ContainerRegistry/registries/labspokeacr01",
+      "location": "westeurope",
+      "name": "labspokeacr01",
+      "properties": {
+        "adminUserEnabled": false,
+        "anonymousPullEnabled": false,
+        "dataEndpointEnabled": false,
+        "loginServer": "labspokeacr01.example.com",
+        "networkRuleSet": {
+          "defaultAction": "Deny",
+          "ipRules": [],
+          "virtualNetworkRules": []
+        },
+        "privateEndpointConnections": [
+          {
+            "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.ContainerRegistry/registries/labspokeacr01/privateEndpointConnections/LAB-PE-ACR01",
+            "name": "LAB-PE-ACR01",
+            "privateEndpoint": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-NET/providers/Microsoft.Network/privateEndpoints/LAB-PE-ACR01",
+              "resourceGroup": "RG-LAB-SPOKE-NET"
+            },
+            "privateLinkServiceConnectionState": {
+              "description": "Auto-Approved",
+              "status": "Approved"
+            },
+            "provisioningState": "Succeeded",
+            "resourceGroup": "RG-LAB-SPOKE-APP",
+            "type": "Microsoft.ContainerRegistry/registries/privateEndpointConnections"
+          }
+        ],
+        "provisioningState": "Succeeded",
+        "publicNetworkAccess": "Disabled",
+        "zoneRedundancy": "Disabled"
+      },
+      "sku": {
+        "name": "Premium",
+        "tier": "Premium"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.ContainerRegistry/registries"
+    }
+  ]
+}

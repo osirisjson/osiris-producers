@@ -1,0 +1,27 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.ServiceBus/namespaces/LAB-HUB-SB01",
+      "location": "westeurope",
+      "name": "LAB-HUB-SB01",
+      "properties": {
+        "disableLocalAuth": true,
+        "minimumTlsVersion": "1.2",
+        "provisioningState": "Succeeded",
+        "publicNetworkAccess": "Disabled",
+        "serviceBusEndpoint": "https://lab-hub-sb01.example.com:443/",
+        "status": "Active",
+        "zoneRedundant": true
+      },
+      "sku": {
+        "name": "Premium",
+        "tier": "Premium"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.ServiceBus/namespaces"
+    }
+  ]
+}

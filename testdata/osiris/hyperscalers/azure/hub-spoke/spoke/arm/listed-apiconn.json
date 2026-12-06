@@ -1,0 +1,15 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012/resourceGroups/RG-LAB-SPOKE-APP/providers/Microsoft.Web/connections/LAB-SPOKE-APICONN01",
+      "kind": "V1",
+      "location": "westeurope",
+      "name": "LAB-SPOKE-APICONN01",
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Web/connections"
+    }
+  ]
+}

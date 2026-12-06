@@ -1,0 +1,124 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPAddresses/LAB-NVA01-PIP",
+      "location": "westeurope",
+      "name": "LAB-NVA01-PIP",
+      "properties": {
+        "idleTimeoutInMinutes": 4,
+        "ipAddress": "203.0.113.10",
+        "ipConfiguration": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Network/networkInterfaces/LAB-NVA01-nic/ipConfigurations/ipconfig1",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        },
+        "provisioningState": "Succeeded",
+        "publicIPAddressVersion": "IPv4",
+        "publicIPAllocationMethod": "Static"
+      },
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/publicIPAddresses",
+      "zones": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPAddresses/LAB-HUB-PLB-PIP",
+      "location": "westeurope",
+      "name": "LAB-HUB-PLB-PIP",
+      "properties": {
+        "idleTimeoutInMinutes": 4,
+        "ipAddress": "203.0.113.16",
+        "ipConfiguration": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/loadBalancers/LAB-HUB-PLB/frontendIPConfigurations/LAB-FE-PUBLIC",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        },
+        "provisioningState": "Succeeded",
+        "publicIPAddressVersion": "IPv4",
+        "publicIPAllocationMethod": "Static",
+        "publicIPPrefix": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPPrefixes/LAB-HUB-PIPPFX",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        }
+      },
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/publicIPAddresses",
+      "zones": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPAddresses/LAB-HUB-ARS-PIP",
+      "location": "westeurope",
+      "name": "LAB-HUB-ARS-PIP",
+      "properties": {
+        "idleTimeoutInMinutes": 4,
+        "ipAddress": "203.0.113.20",
+        "provisioningState": "Succeeded",
+        "publicIPAddressVersion": "IPv4",
+        "publicIPAllocationMethod": "Static"
+      },
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/publicIPAddresses",
+      "zones": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/publicIPAddresses/LAB-HUB-ERGW-PIP",
+      "location": "westeurope",
+      "name": "LAB-HUB-ERGW-PIP",
+      "properties": {
+        "idleTimeoutInMinutes": 4,
+        "ipAddress": "203.0.113.21",
+        "ipConfiguration": {
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualNetworkGateways/LAB-HUB-ERGW/ipConfigurations/default",
+          "resourceGroup": "RG-LAB-HUB-NET"
+        },
+        "provisioningState": "Succeeded",
+        "publicIPAddressVersion": "IPv4",
+        "publicIPAllocationMethod": "Static"
+      },
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Network/publicIPAddresses",
+      "zones": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  ]
+}

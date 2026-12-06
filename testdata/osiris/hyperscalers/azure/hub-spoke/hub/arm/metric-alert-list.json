@@ -1,0 +1,184 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Insights/metricAlerts/LAB-HUB-ILB-HEALTH",
+      "location": "global",
+      "name": "LAB-HUB-ILB-HEALTH",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/microsoft.insights/actionGroups/LAB-HUB-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "DipAvailability",
+              "metricNamespace": "Microsoft.Network/loadBalancers",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-HUB-ILB-HEALTH threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/loadBalancers/LAB-HUB-ILB"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Insights/metricAlerts/LAB-HUB-ARS-BGP",
+      "location": "global",
+      "name": "LAB-HUB-ARS-BGP",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/microsoft.insights/actionGroups/LAB-HUB-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "BgpPeerStatus",
+              "metricNamespace": "Microsoft.Network/virtualHubs",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-HUB-ARS-BGP threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NET/providers/Microsoft.Network/virtualHubs/LAB-HUB-ARS"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Insights/metricAlerts/LAB-HUB-SA01-AVAIL",
+      "location": "global",
+      "name": "LAB-HUB-SA01-AVAIL",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/microsoft.insights/actionGroups/LAB-HUB-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "Availability",
+              "metricNamespace": "Microsoft.Storage/storageAccounts",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-HUB-SA01-AVAIL threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Storage/storageAccounts/labhubsa01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Insights/metricAlerts/LAB-HUB-RSV01-HEALTH",
+      "location": "global",
+      "name": "LAB-HUB-RSV01-HEALTH",
+      "properties": {
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/microsoft.insights/actionGroups/LAB-HUB-AG01",
+            "webHookProperties": {}
+          }
+        ],
+        "autoMitigate": true,
+        "criteria": {
+          "allOf": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "dimensions": [],
+              "metricName": "BackupHealthEvent",
+              "metricNamespace": "Microsoft.RecoveryServices/vaults",
+              "name": "LAB-CRITERION",
+              "operator": "LessThan",
+              "skipMetricValidation": false,
+              "threshold": 90,
+              "timeAggregation": "Average"
+            }
+          ],
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria"
+        },
+        "description": "LAB-HUB-RSV01-HEALTH threshold",
+        "enabled": true,
+        "evaluationFrequency": "PT1M",
+        "scopes": [
+          "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.RecoveryServices/vaults/LAB-HUB-RSV01"
+        ],
+        "severity": 2,
+        "targetResourceRegion": "",
+        "targetResourceType": "",
+        "windowSize": "PT5M"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Insights/metricAlerts"
+    }
+  ]
+}

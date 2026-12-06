@@ -1,0 +1,18 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.StreamAnalytics/streamingjobs/LAB-HUB-ASA01",
+      "location": "westeurope",
+      "name": "LAB-HUB-ASA01",
+      "sku": {
+        "capacity": 3,
+        "name": "StandardV2"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.StreamAnalytics/streamingjobs"
+    }
+  ]
+}

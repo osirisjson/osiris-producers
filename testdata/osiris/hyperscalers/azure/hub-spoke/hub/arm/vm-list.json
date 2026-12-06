@@ -1,0 +1,90 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Compute/virtualMachines/LAB-NVA01",
+      "location": "westeurope",
+      "name": "LAB-NVA01",
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "Standard_D4s_v5"
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Network/networkInterfaces/LAB-NVA01-nic",
+              "primary": true,
+              "resourceGroup": "RG-LAB-HUB-NVA"
+            }
+          ]
+        },
+        "osProfile": {
+          "adminUsername": "admin",
+          "computerName": "LAB-NVA01"
+        },
+        "provisioningState": "Succeeded",
+        "storageProfile": {
+          "dataDisks": [],
+          "osDisk": {
+            "createOption": "FromImage",
+            "diskSizeGB": 64,
+            "managedDisk": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Compute/disks/LAB-NVA01-os",
+              "resourceGroup": "RG-LAB-HUB-NVA"
+            },
+            "name": "LAB-NVA01-os",
+            "osType": "Linux"
+          }
+        },
+        "vmId": "00000000-0000-4000-8000-0000000001f1"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Compute/virtualMachines"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Compute/virtualMachines/LAB-NVA02",
+      "location": "westeurope",
+      "name": "LAB-NVA02",
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "Standard_D4s_v5"
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-NVA/providers/Microsoft.Network/networkInterfaces/LAB-NVA02-nic",
+              "primary": true,
+              "resourceGroup": "RG-LAB-HUB-NVA"
+            }
+          ]
+        },
+        "osProfile": {
+          "adminUsername": "admin",
+          "computerName": "LAB-NVA02"
+        },
+        "provisioningState": "Succeeded",
+        "storageProfile": {
+          "dataDisks": [],
+          "osDisk": {
+            "createOption": "FromImage",
+            "diskSizeGB": 64,
+            "managedDisk": {
+              "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourcegroups/rg-lab-hub-nva/providers/microsoft.compute/disks/lab-nva02-os",
+              "resourceGroup": "RG-LAB-HUB-NVA"
+            },
+            "name": "LAB-NVA02-os",
+            "osType": "Linux"
+          }
+        },
+        "vmId": "00000000-0000-4000-8000-0000000001f2"
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Compute/virtualMachines"
+    }
+  ]
+}

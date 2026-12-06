@@ -1,0 +1,39 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011/resourceGroups/RG-LAB-HUB-MGMT/providers/Microsoft.Logic/workflows/LAB-HUB-LOGIC01",
+      "location": "westeurope",
+      "name": "LAB-HUB-LOGIC01",
+      "properties": {
+        "properties": {
+          "accessEndpoint": "https://lab-hub-logic01.example.com/workflows/0000",
+          "definition": {
+            "actions": {
+              "Send_alert": {
+                "inputs": {
+                  "method": "post"
+                },
+                "runAfter": {},
+                "type": "Http"
+              }
+            },
+            "contentVersion": "1.0.0.0",
+            "triggers": {
+              "manual": {
+                "kind": "Http",
+                "type": "Request"
+              }
+            }
+          },
+          "provisioningState": "Succeeded",
+          "state": "Enabled"
+        }
+      },
+      "tags": {
+        "env": "LAB",
+        "owner": "LAB-TEAM"
+      },
+      "type": "Microsoft.Logic/workflows"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "value": [
+    {
+      "displayName": "LAB-SPOKE-SUB",
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000012",
+      "state": "Enabled",
+      "subscriptionId": "00000000-0000-4000-8000-000000000012",
+      "tenantId": "00000000-0000-4000-8000-0000000000aa"
+    },
+    {
+      "displayName": "LAB-HUB-SUB",
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000011",
+      "state": "Enabled",
+      "subscriptionId": "00000000-0000-4000-8000-000000000011",
+      "tenantId": "00000000-0000-4000-8000-0000000000aa"
+    },
+    {
+      "displayName": "LAB-PARTNER-SUB",
+      "id": "/subscriptions/00000000-0000-4000-8000-000000000014",
+      "state": "Enabled",
+      "subscriptionId": "00000000-0000-4000-8000-000000000014",
+      "tenantId": "00000000-0000-4000-8000-0000000000bb"
+    }
+  ]
+}
