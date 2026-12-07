@@ -6,7 +6,9 @@
 //   - All mode: --all -o dir (auto-discovers every accessible subscription)
 //   - CSV mode: --source subscriptions.csv -o dir (batch from file)
 //
-// Authentication relies on the Azure CLI login context (az login).
+// Authentication uses the method of --auth (default OSIRIS_AZURE_AUTH,
+// else the browser sign-in saved by azure login). No Azure CLI is
+// required.
 //
 // For an introduction to OSIRIS JSON Producer for Microsoft Azure see:
 // [OSIRIS-JSON-AZURE]: https://docs.osirisjson.org/osiris-producers/hyperscalers/microsoft-azure/
@@ -41,11 +43,13 @@ func ParseFlags(args []string) (*Config, error) {
 		safeFail       string
 		purposeStr     string
 		includeRawBody bool
+		auth           string
 	)
 
 	fs.StringVar(&subscription, "S", "", "Azure subscription ID(s), comma-separated")
 	fs.StringVar(&subscription, "subscription", "", "Azure subscription ID(s), comma-separated")
-	fs.StringVar(&tenant, "tenant", "", "Azure AD tenant ID (optional; defaults to CLI context)")
+	fs.StringVar(&tenant, "tenant", "", "Microsoft Entra tenant ID (optional; limits --all and the interactive selection to one tenant)")
+	fs.StringVar(&auth, "auth", envLookup(envAuth), "authentication method: "+strings.Join(authMethods, ", ")+" (default "+envAuth+", else browser)")
 	fs.StringVar(&region, "region", "", "filter to a specific Azure region (optional)")
 	fs.BoolVar(&all, "all", false, "auto-discover and export all accessible subscriptions")
 	fs.StringVar(&source, "s", "", "CSV file for batch mode")
@@ -54,10 +58,16 @@ func ParseFlags(args []string) (*Config, error) {
 	fs.StringVar(&output, "output", "", "output directory")
 	fs.StringVar(&safeFail, "safe-failure-mode", "fail-closed", "secret handling: fail-closed, log-and-redact, or off")
 	fs.StringVar(&purposeStr, "purpose", "", "OSIRIS JSON spec chapter 13.1.3 output grade: documentation (default) or audit")
-	fs.BoolVar(&includeRawBody, "include-raw-body", false, "attach the full ARM object returned by az, secrets redacted, under extensions[\"osiris.azure.arm\"].body (audit mode only; carries fields still not mapped to OSIRIS JSON)")
+	fs.BoolVar(&includeRawBody, "include-raw-body", false, "attach the full ARM object, secrets redacted, under extensions[\"osiris.azure.arm\"].body (audit mode only; carries fields still not mapped to OSIRIS JSON)")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
+	}
+
+	// The authentication method applies to every Azure request of the
+	// run, subscription discovery included.
+	if err := setAuthMethod(auth); err != nil {
+		return nil, fmt.Errorf("invalid --auth value: %w", err)
 	}
 
 	// Validate safe failure mode.
@@ -182,8 +192,8 @@ func ParseFlags(args []string) (*Config, error) {
 //	region            - Filter to Azure region (optional; empty = all regions)
 //	notes             - Free-text user notes (ignored by producer)
 //
-// Authentication uses the Azure CLI context (az login).
-// Ensure the logged-in principal has Reader access to all target subscriptions.
+// The signed-in identity (see --auth) needs Reader access to all target
+// subscriptions.
 // Output hierarchy: <output-dir>/<TenantID>/<timestamp>/<SubscriptionName>.json
 func CSVTemplate() string {
 	return `subscription_id,subscription_name,tenant_id,environment,region,notes

@@ -1,6 +1,6 @@
 // native_routes_test.go - Tests for the native effective route table
 // read (long-running ARM action) of the OSIRIS JSON Microsoft Azure
-// producer hybrid acquisition backend.
+// producer acquisition backend.
 package azure
 
 import (
@@ -69,8 +69,8 @@ func effectiveRouteServer(t *testing.T, status int, reqs *[]string) *httptest.Se
 	return srv
 }
 
-// effectiveRouteClient is a hybrid client on srv that fails the test
-// when it calls the Azure CLI.
+// effectiveRouteClient is a client answered by srv, polling without
+// delay.
 func effectiveRouteClient(t *testing.T, srv *httptest.Server) (*Client, *nativeBackend) {
 	t.Helper()
 	old := armPollFrequency
@@ -80,10 +80,6 @@ func effectiveRouteClient(t *testing.T, srv *httptest.Server) (*Client, *nativeB
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = n
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	return c, n
 }
 
@@ -95,7 +91,7 @@ func labNICs() []NetworkInterface {
 	}
 }
 
-func TestHybridEffectiveRoutes(t *testing.T) {
+func TestNativeEffectiveRoutes(t *testing.T) {
 	var reqs []string
 	srv := effectiveRouteServer(t, 0, &reqs)
 	defer srv.Close()
@@ -128,7 +124,7 @@ func TestHybridEffectiveRoutes(t *testing.T) {
 	}
 }
 
-func TestHybridEffectiveRoutesWithoutPermission(t *testing.T) {
+func TestNativeEffectiveRoutesWithoutPermission(t *testing.T) {
 	var reqs []string
 	srv := effectiveRouteServer(t, http.StatusForbidden, &reqs)
 	defer srv.Close()

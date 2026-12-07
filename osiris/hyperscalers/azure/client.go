@@ -16,13 +16,11 @@
 package azure
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os/exec"
 	"reflect"
 	"slices"
 	"strings"
@@ -3226,65 +3224,17 @@ type SubscriptionData struct {
 	BulkRoleAssignments       []ScopedRoleAssignment
 }
 
-// azPath resolves the absolute path to the Azure CLI binary once.
-// Using the resolved path instead of the bare "az" name prevents
-// [CWE-426](https://cwe.mitre.org/data/definitions/426) by pinning
-// the executable location at startup rather than relying on PATH at
-// each invocation.
-var (
-	azOnce sync.Once
-	azBin  string
-	azErr  error
-)
-
-func resolveAZPath() (string, error) {
-	azOnce.Do(func() {
-		azBin, azErr = exec.LookPath("az")
-	})
-	return azBin, azErr
-}
-
-// discoverSubscriptions queries az account list to find all accessible
-// subscriptions. If tenantFilter is non-empty, only subscriptions
-// in that tenant are returned.
+// discoverSubscriptions lists the subscriptions the signed-in account
+// can see in every tenant. If tenantFilter is non-empty, only
+// subscriptions in that tenant are returned.
 func discoverSubscriptions(tenantFilter string) ([]SubscriptionTarget, error) {
-	native, err := newNativeBackendFromEnv(defaultLogger())
+	native, err := newRunBackend(defaultLogger())
 	if err != nil {
 		return nil, err
 	}
-	if native != nil {
-		subs, err := native.subscriptionStates()
-		if err != nil {
-			return nil, err
-		}
-		return selectSubscriptions(subs, tenantFilter)
-	}
-	azPath, err := resolveAZPath()
+	subs, err := native.subscriptionStates()
 	if err != nil {
-		return nil, fmt.Errorf("Azure CLI (az) not found in PATH: %w", err)
-	}
-	args := []string{"account", "list", "--output", "json", "--all"}
-	out, err := exec.Command(azPath, args...).Output()
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			return nil, fmt.Errorf("az account list failed: %s", strings.TrimSpace(string(exitErr.Stderr)))
-		}
-		return nil, fmt.Errorf("az account list: %w", err)
-	}
-
-	var accounts []struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		TenantID string `json:"tenantId"`
-		State    string `json:"state"`
-	}
-	if err := json.Unmarshal(out, &accounts); err != nil {
-		return nil, fmt.Errorf("parsing account list: %w", err)
-	}
-
-	subs := make([]armSubscription, len(accounts))
-	for i, a := range accounts {
-		subs[i] = armSubscription{SubscriptionID: a.ID, DisplayName: a.Name, TenantID: a.TenantID, State: a.State}
+		return nil, err
 	}
 	return selectSubscriptions(subs, tenantFilter)
 }
@@ -3317,30 +3267,27 @@ func selectSubscriptions(subs []armSubscription, tenantFilter string) ([]Subscri
 	return targets, nil
 }
 
-// Client wraps the Azure CLI to collect subscription resources.
+// Client collects the resources of one subscription.
 type Client struct {
 	subscriptionID     string
 	logger             *slog.Logger
 	mgEntitiesOverride []MGEntity // pre-fetched tenant-level MG entities; nil = fetch on demand.
 	purpose            string     // osirismeta purpose: "documentation" (default) or "audit"
 	raw                *rawStore  // captured ARM objects for --include-raw-body; nil = disabled.
-	// azExec, when set, runs every az command instead of the az binary
-	// (tests answer from fixture files). It returns stdout, the trimmed
-	// error output and an error, like a single az invocation.
-	azExec func(args []string) ([]byte, string, error)
-	// tenantNames are the tenant display names from az account show and
-	// the ARM tenants API, keyed by lower-case tenant ID.
+	// tenantNames are the tenant display names from the ARM tenants
+	// API, keyed by lower-case tenant ID.
 	tenantNames map[string]string
-	// native, when set, answers migrated az commands from native ARM
-	// calls (development hybrid acquisition, see native_backend.go).
+	// native answers every read from Azure Resource Manager, Resource
+	// Graph and Microsoft Graph (see native_backend.go).
 	native *nativeBackend
-	// armSubscriptionID is the subscription GUID resolved by az account
-	// show; subscriptionID may be a display name, which ARM URLs do not
-	// accept.
+	// armSubscriptionID is the subscription GUID resolved from the
+	// subscription list. subscriptionID may be a display name, which
+	// ARM URLs do not accept.
 	armSubscriptionID string
 }
 
-// NewClient creates a new Azure CLI client for the given subscription.
+// NewClient creates a client for the given subscription. Collect
+// signs it in (see [Producer.Collect]).
 func NewClient(subscriptionID string, logger *slog.Logger) *Client {
 	return &Client{
 		subscriptionID: subscriptionID,
@@ -3637,11 +3584,6 @@ func (c *Client) collectKVAndSQLEnrichments(data *SubscriptionData) {
 	if len(data.KeyVaults) == 0 && len(data.SQLServers) == 0 {
 		return
 	}
-	if err := c.ensureAZExtension("resource-graph"); err != nil {
-		c.logger.Debug("resource-graph unavailable; KV/SQL enrichment skipped", "error", err)
-		return
-	}
-
 	kql := fmt.Sprintf(
 		`Resources | where subscriptionId =~ '%s' | where type =~ 'microsoft.keyvault/vaults' or type =~ 'microsoft.sql/servers' | project id, type, tlsVersion = tostring(coalesce(properties.minimumTlsVersion, properties.minimalTlsVersion)), defaultAction = tostring(properties.networkAcls.defaultAction), publicNetworkAccess = tostring(properties.publicNetworkAccess), restrictOutbound = tostring(properties.restrictOutboundNetworkAccess) | order by id asc`,
 		c.subscriptionGUID(),
@@ -4287,11 +4229,6 @@ func (c *Client) collectArcExtensions(data *SubscriptionData) {
 	if len(data.ArcMachines) == 0 {
 		return
 	}
-	if err := c.ensureAZExtension("resource-graph"); err != nil {
-		c.logger.Warn("resource-graph not available; skipping arc extensions", "error", err)
-		return
-	}
-
 	// Note: autoUpgradeMinorVersion is intentionally excluded - ARM / Resource Graph
 	// returns it as 0/1 (number) which Go's json decoder rejects for bool fields.
 	kql := fmt.Sprintf(
@@ -4462,22 +4399,9 @@ func (c *Client) collectExpressRoutePeerings(circuits []ExpressRouteCircuit) {
 
 // fetchSubscription gets the subscription metadata.
 func (c *Client) fetchSubscription() (SubscriptionInfo, error) {
-	if c.native != nil {
-		sub, err := c.native.account(c.subscriptionID)
-		if err != nil {
-			return SubscriptionInfo{}, err
-		}
-		sub.TenantDisplayName = c.resolveTenantName(sub.TenantID, sub.TenantDisplayName)
-		return sub, nil
-	}
-	out, err := c.execAZ("account show")
+	sub, err := c.native.account(c.subscriptionID)
 	if err != nil {
 		return SubscriptionInfo{}, err
-	}
-
-	var sub SubscriptionInfo
-	if err := json.Unmarshal(out, &sub); err != nil {
-		return SubscriptionInfo{}, fmt.Errorf("parsing subscription info: %w", err)
 	}
 	sub.TenantDisplayName = c.resolveTenantName(sub.TenantID, sub.TenantDisplayName)
 	return sub, nil
@@ -4495,17 +4419,7 @@ type AccessibleSubscription struct {
 // account can see in every tenant (az account list --all, read-only).
 // It is optional: on failure the list is empty and the reason is logged.
 func (c *Client) collectAccessibleSubscriptions() []AccessibleSubscription {
-	var subs []AccessibleSubscription
-	var err error
-	if c.native != nil {
-		subs, err = c.native.accounts()
-	} else {
-		var out []byte
-		out, err = c.execAZArgsNoSub([]string{"account", "list", "--all"})
-		if err == nil {
-			err = json.Unmarshal(out, &subs)
-		}
-	}
+	subs, err := c.native.accounts()
 	if err != nil {
 		c.logger.Info("accessible subscriptions not available", "error", err)
 		return nil
@@ -4542,7 +4456,7 @@ func (c *Client) resolveTenantNames() map[string]string {
 	}
 	url := "/tenants?api-version=" + tenantsAPIVersion
 	for url != "" {
-		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
+		out, err := c.execQueryArgs([]string{"rest", "--method", "GET", "--url", url})
 		var p page
 		if err == nil {
 			err = json.Unmarshal(out, &p)
@@ -4593,250 +4507,84 @@ func (c *Client) subscriptionGUID() string {
 	return c.subscriptionID
 }
 
-// queryInto executes an az command and unmarshals the JSON array result
-// into dest.
+// queryInto answers a read described by an az command line and
+// unmarshals the JSON array result into dest. The ARM objects are kept
+// for --include-raw-body.
 func (c *Client) queryInto(command string, dest any) error {
-	if shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID()); ok {
-		if err != nil {
-			return err
-		}
-		if err := json.Unmarshal(shaped, dest); err != nil {
-			return err
-		}
-		c.raw.capture(wire)
-		return nil
+	shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID())
+	if !ok {
+		return c.noNativeOperation(command)
 	}
-	out, err := c.execAZ(command)
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(out, dest); err != nil {
+	if err := json.Unmarshal(shaped, dest); err != nil {
 		return err
 	}
-	c.raw.capture(out)
+	c.raw.capture(wire)
 	return nil
 }
 
-// azCommandTimeout is the per-call deadline for all az CLI subprocesses.
-// Prevents any single hung call from blocking collection indefinitely.
-const azCommandTimeout = 120 * time.Second
-
-// azRetryDelays are the waits before each retry of an az command that
-// failed with a transient error (len = number of retries).
-var azRetryDelays = []time.Duration{2 * time.Second, 5 * time.Second}
-
-// transientAZErrors are lower-case fragments of az error output that
-// denote a transient network or service condition worth retrying.
-// Authorization, not-found and validation errors never match.
-var transientAZErrors = []string{
-	"unexpected_eof_while_reading",
-	"connection reset",
-	"connection aborted",
-	"connection refused",
-	"remote end closed connection",
-	"temporary failure in name resolution",
-	"max retries exceeded",
-	"read timed out",
-	"toomanyrequests",
-	"(429)",
-	"internalservererror",
-	"serviceunavailable",
-	"gatewaytimeout",
-	"badgateway",
+// noNativeOperation reports a read no native operation answers: a
+// collector asking for something the backend does not implement. It
+// never reaches Azure and is listed in the acquisition summary.
+func (c *Client) noNativeOperation(command string) error {
+	c.native.countUnanswered(command)
+	return fmt.Errorf("no native Azure operation for %q", command)
 }
 
-// isTransientAZError reports whether az error output denotes a
-// transient condition.
-func isTransientAZError(stderr string) bool {
-	lower := strings.ToLower(stderr)
-	for _, f := range transientAZErrors {
-		if strings.Contains(lower, f) {
-			return true
-		}
-	}
-	return false
-}
-
-// runAZ executes az with args (output format and scope flags already
-// appended) and returns its stdout. A failure whose error output is
-// transient ([isTransientAZError]) is retried after each of
-// [azRetryDelays]; a timeout or any other failure is returned at once.
-// label names the command in errors.
-func (c *Client) runAZ(label string, args []string, debugMsg string) ([]byte, error) {
-	run := c.azExec
-	if run == nil {
-		azPath, err := resolveAZPath()
-		if err != nil {
-			return nil, fmt.Errorf("Azure CLI (az) not found in PATH: %w", err)
-		}
-		run = func(a []string) ([]byte, string, error) { return runAZOnce(azPath, a) }
-	}
-	c.logger.Debug(debugMsg, "command", "az "+strings.Join(args, " "))
-	for attempt := 0; ; attempt++ {
-		out, stderr, err := run(args)
-		if err == nil {
-			return out, nil
-		}
-		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("az %s timed out after %v", label, azCommandTimeout)
-		}
-		if stderr == "" || attempt >= len(azRetryDelays) || !isTransientAZError(stderr) {
-			if stderr != "" {
-				return nil, fmt.Errorf("az %s failed: %s", label, stderr)
-			}
-			return nil, fmt.Errorf("az %s: %w", label, err)
-		}
-		c.logger.Info("retrying Azure CLI after transient error", "command", label, "attempt", attempt+2)
-		time.Sleep(azRetryDelays[attempt])
-	}
-}
-
-// runAZOnce runs az once with the command timeout. On failure it
-// returns the trimmed error output, or context.DeadlineExceeded
-// on timeout.
-func runAZOnce(azPath string, args []string) ([]byte, string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), azCommandTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, azPath, args...).Output()
-	if err == nil {
-		return out, "", nil
-	}
-	if ctx.Err() == context.DeadlineExceeded {
-		return nil, "", context.DeadlineExceeded
-	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return nil, strings.TrimSpace(string(exitErr.Stderr)), err
-	}
-	return nil, "", err
-}
-
-// execAZ runs an Azure CLI command (split on whitespace) with
-// --subscription and --output json appended, and returns the
-// raw JSON output.
-func (c *Client) execAZ(command string) ([]byte, error) {
-	args := strings.Fields(command)
-	return c.runAZ(command, append(args, "--subscription", c.subscriptionID, "--output", "json"), "executing Azure CLI")
-}
-
-// execShow runs an az show command that prints one object and returns
-// that object and the body to keep as raw ARM body: the ARM object as
-// returned when the command is answered natively, the az output
-// otherwise.
+// execShow answers a show read that prints one object and returns
+// that object and the ARM object to keep as raw body.
 func (c *Client) execShow(command string) (out, raw []byte, err error) {
-	if shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID()); ok {
-		return shaped, wire, err
+	shaped, wire, ok, err := c.native.serve(command, c.subscriptionGUID())
+	if !ok {
+		return nil, nil, c.noNativeOperation(command)
 	}
-	out, err = c.execAZ(command)
-	return out, out, err
+	return shaped, wire, err
 }
 
-// execAZTenant runs an Azure CLI command without a --subscription flag.
-// Used for tenant-scoped calls (e.g. management group entities list)
-// where the subscription context is irrelevant or actively rejected
-// by the CLI.
-func (c *Client) execAZTenant(command string) ([]byte, error) {
-	if out, ok, err := c.native.serveTenant(command); ok {
-		return out, err
+// execTenant answers a tenant-scoped read (management group entities,
+// service principals), which does not depend on the subscription.
+func (c *Client) execTenant(command string) ([]byte, error) {
+	out, ok, err := c.native.serveTenant(command)
+	if !ok {
+		return nil, c.noNativeOperation(command)
 	}
-	args := strings.Fields(command)
-	return c.runAZ(command, append(args, "--output", "json"), "executing Azure CLI (tenant scope)")
+	return out, err
 }
 
-// queryTenant executes a tenant-scoped az command and unmarshals the result into dest.
+// queryTenant answers a tenant-scoped read and unmarshals the result
+// into dest.
 func (c *Client) queryTenant(command string, dest any) error {
-	out, err := c.execAZTenant(command)
+	out, err := c.execTenant(command)
 	if err != nil {
 		return err
 	}
 	return json.Unmarshal(out, dest)
 }
 
-// execAZArgs runs an Azure CLI command with a pre-split args slice and
-// returns raw JSON output. Unlike execAZ, args are passed directly
-// without strings.Fields splitting, which is required when arguments
-// contain spaces or special characters (e.g. KQL query strings,
-// skip tokens). Appends --subscription and --output json automatically.
-func (c *Client) execAZArgs(args []string) ([]byte, error) {
+// execArgs answers a subscription-scoped read given as a pre-split
+// argument list.
+func (c *Client) execArgs(args []string) ([]byte, error) {
 	if !slices.ContainsFunc(args, func(a string) bool { return strings.ContainsAny(a, " \t\n") }) {
 		if shaped, _, ok, err := c.native.serve(strings.Join(args, " "), c.subscriptionGUID()); ok {
 			return shaped, err
 		}
 	}
-	all := make([]string, len(args), len(args)+4)
-	copy(all, args)
-	return c.runAZ(args[0], append(all, "--subscription", c.subscriptionID, "--output", "json"), "executing Azure CLI")
+	return nil, c.noNativeOperation(strings.Join(args, " "))
 }
 
-// execAZArgsNoSub runs an Azure CLI command with a pre-split args slice
-// and returns raw JSON output. No --subscription flag is appended;
-// only --output json is added. Used for commands like az graph query
-// where the subscription is filtered via KQL or the --subscriptions
-// parameter rather than the global --subscription flag.
-func (c *Client) execAZArgsNoSub(args []string) ([]byte, error) {
+// execQueryArgs answers an ARM GET (az rest) or a Resource Graph query
+// (az graph query, scoped to the exported subscription by the backend)
+// given as a pre-split argument list.
+func (c *Client) execQueryArgs(args []string) ([]byte, error) {
 	if out, ok, err := c.native.serveREST(args); ok {
 		return out, err
 	}
 	if out, ok, err := c.native.serveGraph(args, c.subscriptionGUID()); ok {
 		return out, err
 	}
-	all := make([]string, len(args), len(args)+2)
-	copy(all, args)
-	return c.runAZ(args[0], append(all, "--output", "json"), "executing Azure CLI (no-sub)")
-}
-
-// ensureAZExtension runs `az extension add --name <name> --upgrade`
-// to ensure the named extension is installed before it is used.
-// Fast when already installed.
-func (c *Client) ensureAZExtension(name string) error {
-	if c.azExec != nil {
-		return nil
-	}
-	if c.native != nil && name == "resource-graph" {
-		return nil // Resource Graph queries are answered natively.
-	}
-	return installAZExtension(name)
-}
-
-// installAZExtension is the package-level implementation shared by
-// ensureAZExtension and RunPreflightChecks.
-func installAZExtension(name string) error {
-	azPath, err := resolveAZPath()
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, azPath, "extension", "add", "--name", name, "--upgrade")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			return fmt.Errorf("az extension add %s timed out", name)
-		}
-		return fmt.Errorf("az extension add %s: %s", name, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-// RunPreflightChecks verifies the az CLI is available and ensures
-// required extensions are installed. Called once at startup in Run()
-// before any subscription discovery or interactive prompts appear.
-func RunPreflightChecks(logger *slog.Logger) error {
-	azPath, err := resolveAZPath()
-	if err != nil {
-		return fmt.Errorf("Azure CLI (az) not found in PATH - install from https://learn.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest")
-	}
-	logger.Info("preflight: az CLI found", "path", azPath)
-
-	logger.Info("preflight: ensuring resource-graph extension...")
-	if err := installAZExtension("resource-graph"); err != nil {
-		logger.Warn("preflight: resource-graph extension unavailable (graph envelopes will be skipped)", "error", err)
-	} else {
-		logger.Info("preflight: resource-graph extension ready")
-	}
-
-	return nil
+	return nil, c.noNativeOperation(strings.Join(args, " "))
 }
 
 // collectGraphEnvelopes fetches per-resource metadata for all resources
@@ -4845,11 +4593,6 @@ func RunPreflightChecks(logger *slog.Logger) error {
 // lowercase ARM resource ID. The resource-graph extension is installed
 // automatically if not already present.
 func (c *Client) collectGraphEnvelopes(data *SubscriptionData) {
-	if err := c.ensureAZExtension("resource-graph"); err != nil {
-		c.logger.Warn("failed to ensure resource-graph extension; skipping graph envelopes", "error", err)
-		return
-	}
-
 	// Note: 'etag' is not a projectable column in all Resource Graph
 	// tenants/versions; it is intentionally omitted to avoid query
 	// failure. createdTime/changedTime are NOT projected here;
@@ -4887,7 +4630,7 @@ func (c *Client) collectGraphEnvelopes(data *SubscriptionData) {
 			args = append(args, "--skip-token", skipToken)
 		}
 
-		out, err := c.execAZArgsNoSub(args)
+		out, err := c.execQueryArgs(args)
 		if err != nil {
 			c.logger.Warn("failed to collect graph envelopes", "error", err)
 			break
@@ -4957,7 +4700,7 @@ func (c *Client) collectResourceTimestamps(data *SubscriptionData) {
 
 	total := 0
 	for {
-		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
+		out, err := c.execQueryArgs([]string{"rest", "--method", "GET", "--url", url})
 		if err != nil {
 			c.logger.Warn("failed to collect resource timestamps", "error", err)
 			return
@@ -5049,7 +4792,7 @@ func (c *Client) collectChildTimestamps(data *SubscriptionData) {
 			"/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Sql/servers/%s/databases?api-version=2023-08-01&$expand=createdTime,changedTime,provisioningState",
 			c.subscriptionGUID(), s.ResourceGroup, s.Name,
 		)
-		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
+		out, err := c.execQueryArgs([]string{"rest", "--method", "GET", "--url", url})
 		if err != nil {
 			c.logger.Warn("failed to collect SQL database timestamps", "server", s.Name, "error", err)
 			continue
@@ -5071,7 +4814,7 @@ func (c *Client) collectChildTimestamps(data *SubscriptionData) {
 			"/subscriptions/%s/resourceGroups/%s/providers/Microsoft.ContainerService/managedClusters/%s/agentPools?api-version=2024-09-01&$expand=createdTime,changedTime,provisioningState",
 			c.subscriptionGUID(), cl.ResourceGroup, cl.Name,
 		)
-		out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
+		out, err := c.execQueryArgs([]string{"rest", "--method", "GET", "--url", url})
 		if err != nil {
 			c.logger.Warn("failed to collect AKS node pool timestamps", "cluster", cl.Name, "error", err)
 			continue
@@ -5330,7 +5073,7 @@ func (c *Client) collectDiagnosticSettings(data *SubscriptionData) {
 			defer func() { <-sem }()
 
 			args := []string{"monitor", "diagnostic-settings", "list", "--resource", e.armID}
-			out, err := c.execAZArgs(args)
+			out, err := c.execArgs(args)
 			if err != nil {
 				c.logger.Debug("diagnostic-settings list failed", "resource", e.armID, "error", err)
 				mu.Lock()
@@ -5502,10 +5245,6 @@ func (c *Client) collectPrivateDNSLinks(zones []PrivateDNSZone) {
 // A single KQL query returns all flow logs in the subscription
 // without per-watcher iteration.
 func (c *Client) collectFlowLogs(data *SubscriptionData) {
-	if err := c.ensureAZExtension("resource-graph"); err != nil {
-		c.logger.Warn("resource-graph not available; skipping flow logs", "error", err)
-		return
-	}
 	kql := fmt.Sprintf(
 		`Resources | where subscriptionId =~ '%s' and type =~ 'microsoft.network/networkwatchers/flowlogs' | project id, name, location, resourceGroup, targetResourceId = tostring(properties.targetResourceId), storageId = tostring(properties.storageId), enabled = tobool(properties.enabled) | order by id asc`,
 		c.subscriptionGUID(),
@@ -5542,7 +5281,7 @@ func graphQueryAll[T any](c *Client, kql string) ([]T, error) {
 		if skipToken != "" {
 			args = append(args, "--skip-token", skipToken)
 		}
-		out, err := c.execAZArgsNoSub(args)
+		out, err := c.execQueryArgs(args)
 		if err != nil {
 			return rows, err
 		}
@@ -5603,7 +5342,7 @@ func (c *Client) fillListedProperties(data *SubscriptionData) {
 		if skipToken != "" {
 			args = append(args, "--skip-token", skipToken)
 		}
-		out, err := c.execAZArgsNoSub(args)
+		out, err := c.execQueryArgs(args)
 		if err != nil {
 			c.logger.Warn("failed to collect resource properties via Resource Graph", "error", err)
 			return
@@ -5666,7 +5405,7 @@ func (c *Client) fillVMPowerStates(vms []VirtualMachine) {
 		if skipToken != "" {
 			args = append(args, "--skip-token", skipToken)
 		}
-		out, err := c.execAZArgsNoSub(args)
+		out, err := c.execQueryArgs(args)
 		if err != nil {
 			c.logger.Warn("failed to collect VM power states via Resource Graph", "error", err)
 			return
@@ -5729,7 +5468,7 @@ func (c *Client) collectRouteServerDetails(servers []RouteServer) {
 			rs := &servers[i]
 			if len(rs.IPConfigurations) == 0 {
 				url := strings.TrimRight(rs.ID, "/") + "/ipConfigurations?api-version=" + routeServerIPConfigAPIVersion
-				out, err := c.execAZArgsNoSub([]string{"rest", "--method", "GET", "--url", url})
+				out, err := c.execQueryArgs([]string{"rest", "--method", "GET", "--url", url})
 				var page ipConfigPage
 				if err == nil {
 					err = json.Unmarshal(out, &page)
@@ -5813,7 +5552,7 @@ func (c *Client) collectDCRAssociations(data *SubscriptionData) {
 		if skipToken != "" {
 			args = append(args, "--skip-token", skipToken)
 		}
-		out, err := c.execAZArgsNoSub(args)
+		out, err := c.execQueryArgs(args)
 		if err != nil {
 			c.logger.Warn("failed to collect data collection rule associations", "error", err)
 			return

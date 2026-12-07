@@ -60,7 +60,7 @@ type azGraphOutput struct {
 
 // parseGraphQuery reads the query, page size and skip token of an
 // "graph query" argument list. ok is false for any other command or
-// flag, which leaves the call to the Azure CLI.
+// flag.
 func parseGraphQuery(args []string) (query string, first int, skipToken string, ok bool) {
 	if len(args) < 4 || args[0] != "graph" || args[1] != "query" {
 		return "", 0, "", false

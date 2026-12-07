@@ -1,9 +1,10 @@
 // Package azure implements the Microsoft Azure OSIRIS JSON producer.
 // Collects networking and compute resources from Azure subscriptions
-// via the Azure CLI (az) and generates OSIRIS JSON documents.
+// through Azure Resource Manager, Resource Graph and Microsoft Graph
+// and generates OSIRIS JSON documents. No Azure CLI is required.
 //
-// The producer requires the user to be authenticated via 'az login' and
-// have Reader access to the target subscriptions.
+// The signed-in identity (see --auth) needs Reader access to the target
+// subscriptions.
 //
 // Operating modes:
 //
@@ -68,15 +69,16 @@ func NewProducer(target SubscriptionTarget, cfg *Config) *Producer {
 	return &Producer{target: target, cfg: cfg}
 }
 
-// Collect queries Azure via the CLI and builds an OSIRIS JSON document.
+// Collect reads the subscription from Azure Resource Manager and builds
+// an OSIRIS JSON document.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 	client := p.client
 	if client == nil {
 		client = NewClient(p.target.SubscriptionID, ctx.Logger)
 	}
 	client.purpose = p.cfg.Purpose
-	if client.native == nil && client.azExec == nil {
-		native, err := newNativeBackendFromEnv(ctx.Logger)
+	if client.native == nil {
+		native, err := newRunBackend(ctx.Logger)
 		if err != nil {
 			return nil, err
 		}
@@ -1002,14 +1004,6 @@ func Run(args []string) error {
 		}
 	}
 
-	// Hybrid acquisition reads Azure natively, the Azure CLI and its
-	// resource-graph extension are not needed.
-	if !hybridAcquisition() {
-		if err := RunPreflightChecks(defaultLogger()); err != nil {
-			return err
-		}
-	}
-
 	cfg, err := ParseFlags(args)
 	if err != nil {
 		return err
@@ -1070,14 +1064,13 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 	)
 
 	// Pre-fetch management group entities once for the whole batch.
-	// az account management-group entities list is tenant-scoped: it
-	// returns identical data regardless of which subscription context
-	// is active, so one call covers all subscriptions in the same
-	// tenant. If this fails, each subscription client falls back to
-	// fetching independently.
+	// The management group hierarchy is tenant-scoped: it is the same
+	// for every subscription, so one read covers all subscriptions in
+	// the same tenant. If this fails, each subscription client falls
+	// back to fetching independently.
 	if len(cfg.Targets) > 0 {
 		tmpClient := NewClient(cfg.Targets[0].SubscriptionID, logger)
-		native, err := newNativeBackendFromEnv(logger)
+		native, err := newRunBackend(logger)
 		if err != nil {
 			return err
 		}
@@ -1200,21 +1193,19 @@ func newSDKContext(cfg *Config) *sdk.Context {
 func printHelp() {
 	fmt.Print(`osirisjson-producer azure - Microsoft Azure OSIRIS JSON producer
 
-Collects resources from Azure subscriptions via the Azure CLI (az) and
-generates OSIRIS JSON documents. Collection is always exhaustive;
-the --purpose flag shapes the emitted document per OSIRIS JSON spec chapter 13.1.3:
-documentation (default, minimal) or audit (full detail).
+Collects resources from Azure subscriptions through Azure Resource
+Manager and generates OSIRIS JSON documents. No Azure CLI is required.
+Collection is always exhaustive the --purpose flag shapes the emitted
+document per OSIRIS JSON spec chapter 13.1.3: documentation (default,
+minimal) or audit (full detail).
 Secrets are always redacted regardless of purpose level.
 
-Requires authentication via 'az login' with Reader access to the
-target subscriptions.
-
-Each subscription is exported as a self-contained OSIRIS JSON document.
-Cross references (e.g. VNet peerings) use deterministic
-resource IDs that consumers can correlate across documents.
+The signed-in identity needs Reader access to the target subscriptions.
 
 Usage:
   osirisjson-producer azure [flags]
+  osirisjson-producer azure login [--tenant <id>] [--use-device-code]
+  osirisjson-producer azure logout
   osirisjson-producer azure template --generate
 
 Interactive mode (run without flags):
@@ -1233,30 +1224,50 @@ Multiple subscriptions (writes to output directory):
 Common flags:
   -o, --output          Output directory (required for multi/all/CSV mode)
                         Hierarchy: <output>/<TenantID>/<timestamp>/<SubName>.json
-  --tenant              Azure AD / Entra ID tenant ID (optional)
+  --auth                Authentication method (default OSIRIS_AZURE_AUTH
+  						else browser): browser, device-code,
+						client-secret, client-certificate,
+						managed-identity, workload-identity
+  --tenant              Microsoft Entra tenant ID: limits --all and the
+                        interactive selection to one tenant (optional)
   --region              Filter to a specific Azure region (optional)
-  --safe-failure-mode   Secret handling: fail-closed (default), log-and-redact, off
-` + osirismeta.PurposeHelp() + `
-  --include-raw-body    When combined with --purpose audit, attach the full ARM
-                        object returned by the az CLI for each resource under
-                        extensions["osiris.azure.arm"].body (JSON string),
-                        including fields still not mapped to OSIRIS JSON. Secrets
-                        are redacted. extensions["osiris.azure.arm"].source is
-                        "arm" for the captured object or "struct" when only
+  --safe-failure-mode   Secret handling: fail-closed (default),
+  						log-and-redact, off ` + osirismeta.PurposeHelp() + `
+  --include-raw-body    When combined with --purpose audit, attach the
+  						full ARM object returned by Azure ARM for each
+						resource under extensions["osiris.azure.arm"].body
+						(JSON string), including fields still not mapped
+						to OSIRIS JSON. Secrets are redacted.
+						extensions["osiris.azure.arm"].source is "arm"
+						for the captured object or "struct" when only
                         decoded fields are available.
 
-Other:
-  osirisjson-producer azure template --generate   Generate a CSV template for batch collection
+Other (Generate CSV template for batch collection):
+  osirisjson-producer azure template --generate
 
-Prerequisites:
-  1. Install Azure CLI: https://learn.microsoft.com/en-us/cli/azure/install-azure-cli
-  2. Authenticate: az login
-  3. Ensure your RBAC allow Reader access to target subscriptions
+Authentication methods (--auth):
+  browser              	Default. Signs in once with 'osirisjson-producer azure login'
+  						(or at the first run on a terminal), the sign-in
+                       	is saved for later runs.
+						'osirisjson-producer azure logout' removes it.
+  device-code          	Device code (no local browser).
+  client-secret        	Service principal Azure SPN: AZURE_TENANT_ID,
+  						AZURE_CLIENT_ID, AZURE_CLIENT_SECRET.
+  client-certificate   	Service principal Azure SPN: AZURE_TENANT_ID,
+  						AZURE_CLIENT_ID, AZURE_CLIENT_CERTIFICATE_PATH
+						(PEM key and certificate).
+  managed-identity     	Azure VM or App Service identity
+  						(AZURE_CLIENT_ID for a user-assigned identity).
+  workload-identity    	AZURE_TENANT_ID, AZURE_CLIENT_ID,
+                       	AZURE_FEDERATED_TOKEN_FILE (e.g. AKS workload
+						identity).
+  Secrets are read from the environment only, never from flags.
 
 Multi-tenant:
-  Run the producer once per tenant. Each 'az login' authenticates to one
-  tenant. Use 'az login --tenant <tenant-id>' to switch tenants. The
-  output hierarchy groups documents by tenant automatically.
+  A user sign-in reaches every tenant the account belongs to, a tenant
+  that needs its own sign-in (for example multi-factor authentication)
+  is skipped and counted in the log. The output hierarchy groups
+  documents by tenant.
 
 Examples:
   # Interactive mode (pick tenant subscriptions from the list)

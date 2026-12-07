@@ -1,6 +1,6 @@
 // config.go - Configuration types for the Microsoft Azure OSIRIS JSON
 // producer. Defines subscription-scoped targeting and runtime
-// settings for Azure resource collection via the Azure CLI.
+// settings for Azure resource collection.
 //
 // Output hierarchy follows a tenant-scoped layout designed for
 // multi-tenant and multi-subscription enterprise environments:

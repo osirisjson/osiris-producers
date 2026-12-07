@@ -1,7 +1,7 @@
 // native_test.go - Tests for the OSIRIS JSON Microsoft Azure producer
 // native acquisition path: ARM wire to Azure CLI shape conversion, az
-// command routing, ARM paging and nextLink safety, the hybrid client
-// hook and every Microsoft Entra ID token flow.
+// command routing, ARM paging and nextLink safety, the client read
+// helpers and every Microsoft Entra ID token flow.
 
 package azure
 
@@ -254,10 +254,10 @@ func TestARMListNotFound(t *testing.T) {
 	}
 }
 
-// TestHybridQueryInto checks that a migrated command is answered from
-// ARM (DTOs from the shaped JSON, raw store from the wire JSON), a
-// filtered command keeps only matching items, and any other command
-// still goes to the Azure CLI.
+// TestHybridQueryInto checks that a read is answered from ARM (DTOs
+// from the shaped JSON, raw store from the wire JSON), a filtered read
+// keeps only matching items, and a read no native operation answers is
+// an error counted in the summary, never sent anywhere.
 func TestHybridQueryInto(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -273,14 +273,9 @@ func TestHybridQueryInto(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	var azCalls []string
 	c := NewClient(nativeTestSub, quietLogger())
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
 	c.raw = newRawStore()
-	c.azExec = func(args []string) ([]byte, string, error) {
-		azCalls = append(azCalls, strings.Join(args, " "))
-		return []byte(`[]`), "", nil
-	}
 
 	var nics []NetworkInterface
 	if err := c.queryInto("network nic list", &nics); err != nil {
@@ -303,11 +298,12 @@ func TestHybridQueryInto(t *testing.T) {
 	}
 
 	var namespaces []map[string]any
-	if err := c.queryInto("network nic list-effective-nsg --name LAB-NIC01 --resource-group LAB-RG", &namespaces); err != nil {
-		t.Fatal(err)
+	err := c.queryInto("network nic list-effective-nsg --name LAB-NIC01 --resource-group LAB-RG", &namespaces)
+	if err == nil || !strings.Contains(err.Error(), "no native Azure operation") {
+		t.Errorf("unsupported read: err = %v", err)
 	}
-	if len(azCalls) != 1 || !strings.HasPrefix(azCalls[0], "network nic list-effective-nsg") {
-		t.Errorf("unmigrated command not sent to the CLI: %v", azCalls)
+	if c.native.unanswered["network nic list-effective-nsg"] != 1 {
+		t.Errorf("unsupported read not counted: %v", c.native.unanswered)
 	}
 }
 
@@ -353,27 +349,15 @@ func TestHybridServeREST(t *testing.T) {
 	}
 }
 
-func TestNewNativeBackendFromEnv(t *testing.T) {
-	defer func(f func(string) string) { envLookup = f }(envLookup)
-	for _, mode := range []string{"", "az"} {
-		envLookup = func(k string) string {
-			if k == envAcquisition {
-				return mode
-			}
-			return ""
-		}
-		if n, err := newNativeBackendFromEnv(quietLogger()); n != nil || err != nil {
-			t.Errorf("mode %q: want nil backend, got %v %v", mode, n, err)
+func TestSetAuthMethod(t *testing.T) {
+	defer func(m string) { authMethod = m }(authMethod)
+	for _, m := range append([]string{""}, authMethods...) {
+		if err := setAuthMethod(" " + strings.ToUpper(m) + " "); err != nil || authMethod != m {
+			t.Errorf("%q: method %q, err %v", m, authMethod, err)
 		}
 	}
-	envLookup = func(k string) string {
-		if k == envAcquisition {
-			return "sdk-everything"
-		}
-		return ""
-	}
-	if _, err := newNativeBackendFromEnv(quietLogger()); err == nil {
-		t.Error("unknown acquisition mode accepted")
+	if err := setAuthMethod("azure-cli"); err == nil {
+		t.Error("unknown authentication method accepted")
 	}
 }
 
@@ -934,10 +918,6 @@ func TestHybridComputeStorageRequests(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	sub := "/subscriptions/" + nativeTestSub
 	tests := []struct {
 		command string
@@ -1030,10 +1010,6 @@ func TestHybridDataContainerRequests(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	p := "/subscriptions/" + nativeTestSub + "/providers/"
 	tests := []struct {
 		command, want string
@@ -1078,10 +1054,6 @@ func TestHybridWebMonitorRequests(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	s := "/subscriptions/" + nativeTestSub
 	p := s + "/providers/"
 	tests := []struct{ command, want string }{
@@ -1203,10 +1175,6 @@ func TestHybridChildListRequests(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	g := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/"
 	tests := []struct {
 		command, want string
@@ -1364,10 +1332,6 @@ func TestHybridPerResourceReads(t *testing.T) {
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
 	c.raw = newRawStore()
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 
 	vaults := []KeyVault{{ID: kv, Name: "LAB-KV01", ResourceGroup: "LAB-RG"}}
 	c.enrichKVWithShow(vaults)

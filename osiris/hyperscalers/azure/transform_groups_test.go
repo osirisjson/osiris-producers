@@ -8,7 +8,9 @@
 package azure
 
 import (
-	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"go.osirisjson.org/producers/pkg/sdk"
@@ -274,8 +276,8 @@ func TestSubscriptionAndTenantNames(t *testing.T) {
 }
 
 // TestResolveTenantName covers the optional, non-fatal tenant name
-// lookup: az account show's tenantDisplayName first, then the ARM
-// tenants API; a name is used only when it is a real display name,
+// lookup: the name the subscription directory reported first, then the
+// ARM tenants API. A name is used only when it is a real display name,
 // never the ID.
 func TestResolveTenantName(t *testing.T) {
 	api := func(tenants string) string { return `{"value":[` + tenants + `]}` }
@@ -295,19 +297,23 @@ func TestResolveTenantName(t *testing.T) {
 		"API fails, show known": {fromShow: "LAB-TENANT", stderr: "ERROR: (AuthorizationFailed) not allowed", want: "LAB-TENANT", others: 1},
 	}
 	for name, tc := range cases {
-		c := NewClient(gSubID, testharness.NewTestContext(t).Logger)
-		c.azExec = func(args []string) ([]byte, string, error) {
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if tc.stderr != "" {
-				return nil, tc.stderr, errors.New("exit status 1")
+				w.WriteHeader(http.StatusForbidden)
+				io.WriteString(w, `{"error":{"code":"AuthorizationFailed","message":"not allowed"}}`)
+				return
 			}
-			return []byte(tc.out), "", nil
-		}
+			io.WriteString(w, tc.out)
+		}))
+		c := NewClient(gSubID, testharness.NewTestContext(t).Logger)
+		c.native = newNativeBackend(testTransport(t, srv), c.logger)
 		if got := c.resolveTenantName(gTenant, tc.fromShow); got != tc.want {
 			t.Errorf("%s: tenant name = %q, want %q", name, got, tc.want)
 		}
 		if len(c.tenantNames) != tc.others {
 			t.Errorf("%s: catalog tenant names = %v, want %d entries", name, c.tenantNames, tc.others)
 		}
+		srv.Close()
 	}
 }
 

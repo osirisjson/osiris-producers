@@ -1,6 +1,6 @@
 // native_directory_test.go - Tests for the native role assignment,
 // principal name and management group reads of the OSIRIS JSON
-// Microsoft Azure producer hybrid acquisition backend.
+// Microsoft Azure producer acquisition backend.
 package azure
 
 import (
@@ -125,7 +125,7 @@ func roleAssignmentServers(t *testing.T, graphStatus int, graphReqs *[]string) (
 	return armSrv, graphSrv
 }
 
-func TestHybridRoleAssignments(t *testing.T) {
+func TestNativeRoleAssignments(t *testing.T) {
 	var graphReqs []string
 	armSrv, graphSrv := roleAssignmentServers(t, http.StatusOK, &graphReqs)
 	defer armSrv.Close()
@@ -178,10 +178,6 @@ func TestHybridRoleAssignments(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = n
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	vm := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/Microsoft.Compute/virtualMachines/LAB-VM01"
 	data := &SubscriptionData{GraphEnvelopes: map[string]*GraphEnvelope{armKey(vm): {armID: vm}}}
 	c.collectRoleAssignments(data)
@@ -201,7 +197,7 @@ func TestHybridRoleAssignments(t *testing.T) {
 	}
 }
 
-func TestHybridRoleAssignmentsWithoutGraph(t *testing.T) {
+func TestNativeRoleAssignmentsWithoutGraph(t *testing.T) {
 	var graphReqs []string
 	armSrv, graphSrv := roleAssignmentServers(t, http.StatusForbidden, &graphReqs)
 	defer armSrv.Close()
@@ -220,10 +216,6 @@ func TestHybridRoleAssignmentsWithoutGraph(t *testing.T) {
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = n
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	data := &SubscriptionData{GraphEnvelopes: map[string]*GraphEnvelope{}}
 	c.collectRoleAssignments(data)
 	if len(data.BulkRoleAssignments) != 3 {
@@ -323,7 +315,7 @@ func TestServicePrincipalByApplicationID(t *testing.T) {
 	}
 }
 
-func TestHybridManagementGroupEntities(t *testing.T) {
+func TestNativeManagementGroupEntities(t *testing.T) {
 	var srv *httptest.Server
 	var reqs []string
 	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -355,10 +347,6 @@ func TestHybridManagementGroupEntities(t *testing.T) {
 
 	c := NewClient(nativeTestSub, quietLogger())
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 	data := &SubscriptionData{}
 	c.collectManagementGroupEntities(data)
 	if !slices.Equal(reqs, []string{http.MethodPost, http.MethodGet}) {

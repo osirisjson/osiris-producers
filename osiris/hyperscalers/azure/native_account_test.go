@@ -126,18 +126,14 @@ func TestSubscriptionDirectoryAmbiguousName(t *testing.T) {
 	}
 }
 
-// TestHybridAccountShowByName selects the subscription by display name:
+// TestNativeAccountShowByName selects the subscription by display name:
 // the client resolves its GUID natively, without az.
-func TestHybridAccountShowByName(t *testing.T) {
+func TestNativeAccountShowByName(t *testing.T) {
 	forTenant := directoryServers(t)
 	home, _ := forTenant("")
 	c := NewClient("LAB-SUB01", quietLogger())
 	c.native = newNativeBackend(home, quietLogger())
 	c.native.dir.forTenant = forTenant
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", errors.New("unexpected")
-	}
 	sub, err := c.fetchSubscription()
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +146,7 @@ func TestHybridAccountShowByName(t *testing.T) {
 	}
 }
 
-func TestHybridGroupAndLockList(t *testing.T) {
+func TestNativeGroupAndLockList(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/resourcegroups") && r.URL.Query().Get("api-version") == resourceGroupsAPIVersion:
