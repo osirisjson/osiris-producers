@@ -50,7 +50,7 @@ body:
     attributes:
       label: Platform/vendor API / access method
       description: >-
-        REST API, platform/vendor Go SDK, CLI shell-out (like Azure's `az` CLI),
+        REST API, platform/vendor Go SDK, CLI shell-out,
         SSH/CLI scraping (like Cisco), etc. Link to public API docs if
         available.
     validations:
