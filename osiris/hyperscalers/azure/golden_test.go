@@ -124,10 +124,11 @@ func collectScenarioWith(t *testing.T, dir, purpose string, rawBody bool, interc
 	client := NewClient(sc.Subscription, ctx.Logger)
 	client.native = newNativeBackend(testTransport(t, srv), ctx.Logger)
 	client.native.graph = testGraphTransport(t, srv)
-	client.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("Azure CLI called: %v", args)
-		return nil, "", io.EOF
-	}
+	t.Cleanup(func() {
+		if len(client.native.unanswered) > 0 {
+			t.Errorf("reads without a native operation: %v", client.native.unanswered)
+		}
+	})
 	p := NewProducer(SubscriptionTarget{SubscriptionID: sc.Subscription, SubscriptionName: sc.SubscriptionName},
 		&Config{Purpose: purpose, IncludeRawBody: rawBody})
 	p.client = client

@@ -2,8 +2,8 @@
 // producer native Resource Graph queries (native_graph.go) and the
 // skip-token paging of the collectors that read them (client.go).
 //
-// A TLS test server stands in for Azure Resource Manager; the az path
-// is answered by the Client.azExec hook. All identifiers are synthetic.
+// A TLS test server stands in for Azure Resource Manager.
+// All identifiers are synthetic.
 
 package azure
 
@@ -70,7 +70,7 @@ func graphServer(t *testing.T, bodies *[]graphRequest) *httptest.Server {
 	}))
 }
 
-func TestHybridServeGraph(t *testing.T) {
+func TestNativeServeGraph(t *testing.T) {
 	var bodies []graphRequest
 	srv := graphServer(t, &bodies)
 	defer srv.Close()
@@ -128,17 +128,13 @@ func TestHybridServeGraph(t *testing.T) {
 	}
 }
 
-func TestHybridFlowLogsFollowEveryPage(t *testing.T) {
+func TestNativeFlowLogsFollowEveryPage(t *testing.T) {
 	var bodies []graphRequest
 	srv := graphServer(t, &bodies)
 	defer srv.Close()
 	c := NewClient(nativeTestSub, quietLogger())
 	c.armSubscriptionID = nativeTestSub
 	c.native = newNativeBackend(testTransport(t, srv), quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		t.Errorf("az called: %v", args)
-		return nil, "", io.EOF
-	}
 
 	data := &SubscriptionData{}
 	c.collectFlowLogs(data)

@@ -1,18 +1,19 @@
-// native_backend.go - Development-only hybrid acquisition backend for
-// the OSIRIS JSON Microsoft Azure producer 0.7.0 migration.
+// native_backend.go - Azure Resource Manager acquisition backend of the
+// OSIRIS JSON Microsoft Azure producer.
 //
-// While collectors move from the Azure CLI to the Azure SDK for Go one
-// slice at a time, the hybrid backend answers the az commands it knows
-// from native ARM calls ([nativeOps]) and leaves every other command to
-// the Azure CLI. This lets one run of the producer be compared, field
-// by field, with a pure Azure CLI run of the same scope, so each
-// migrated slice is proven separately. It is selected with the
-// OSIRIS_AZURE_ACQUISITION=hybrid environment variable and is removed
-// before the 0.7.0 release, which ships a native-only runtime.
+// The collectors in client.go describe each read as an Azure CLI
+// command line ("network nic list", "keyvault show --name ...") and
+// decode the JSON shape the Azure CLI printed for it. The backend
+// answers each of those reads with the Azure Resource Manager request
+// the Azure CLI sends ([nativeOps]: path and api-version measured with
+// az --debug) and converts the ARM reply into that shape, so the
+// collectors and transforms are unchanged from the Azure CLI releases
+// while no Azure CLI is required or called. A read no native operation
+// answers is an error.
 //
-// The authentication method comes from OSIRIS_AZURE_AUTH (see
-// native_auth.go). One credential is created per process and shared by
-// every subscription of a batch run.
+// The authentication method comes from --auth (default
+// OSIRIS_AZURE_AUTH, see native_auth.go). One credential is created per
+// process and shared by every subscription of a batch run.
 
 package azure
 
@@ -24,6 +25,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,11 +34,24 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 )
 
-// Environment variables selecting the development acquisition path.
-const (
-	envAcquisition = "OSIRIS_AZURE_ACQUISITION"
-	envAuth        = "OSIRIS_AZURE_AUTH"
-)
+// envAuth names the environment variable holding the default
+// authentication method of --auth.
+const envAuth = "OSIRIS_AZURE_AUTH"
+
+// authMethod is the authentication method of the run (see
+// [setAuthMethod]), "" for the default browser sign-in.
+var authMethod string
+
+// setAuthMethod selects the authentication method of the run, before
+// the first Azure request. An empty method keeps the default.
+func setAuthMethod(method string) error {
+	m := strings.ToLower(strings.TrimSpace(method))
+	if m != "" && !slices.Contains(authMethods, m) {
+		return fmt.Errorf("unknown authentication method %q (one of: %s)", method, strings.Join(authMethods, ", "))
+	}
+	authMethod = m
+	return nil
+}
 
 // API versions of the migrated network slice. Each top-level list uses
 // the api-version the Azure CLI sends for the same command, so a
@@ -525,9 +540,11 @@ type nativeBackend struct {
 	// transport could be built.
 	graph *graphTransport
 
-	mu     sync.Mutex
-	stats  map[string]*nativeStat
-	azLeft map[string]int // az command families still served by the CLI
+	mu    sync.Mutex
+	stats map[string]*nativeStat
+	// unanswered counts the reads no native operation answers, by
+	// command family (a collector asking for an unsupported read).
+	unanswered map[string]int
 	// directoryObjects are the directory objects of the last principal
 	// name lookup, by lower-case object ID.
 	directoryObjects map[string]json.RawMessage
@@ -543,30 +560,18 @@ var (
 	nativeGraph    *graphTransport
 )
 
-// hybridAcquisition reports whether OSIRIS_AZURE_ACQUISITION selects
-// the hybrid backend.
-func hybridAcquisition() bool {
-	return strings.EqualFold(strings.TrimSpace(envLookup(envAcquisition)), "hybrid")
-}
-
-// newNativeBackendFromEnv returns the hybrid backend when
-// OSIRIS_AZURE_ACQUISITION=hybrid, nil when the variable is empty or
-// "az", and an error for any other value or a credential failure.
-func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
-	switch mode := strings.ToLower(strings.TrimSpace(envLookup(envAcquisition))); mode {
-	case "", "az":
-		return nil, nil
-	case "hybrid":
-	default:
-		return nil, fmt.Errorf("%s=%q: expected az or hybrid", envAcquisition, mode)
-	}
+// newRunBackend returns the backend of the run, signed in with the
+// authentication method of the run. The credential and the transports
+// are created once per process.
+func newRunBackend(logger *slog.Logger) (*nativeBackend, error) {
 	nativeCredOnce.Do(func() {
-		nativeCred, nativeCredErr = newNativeCredential(envLookup(envAuth))
+		nativeCred, nativeCredErr = newNativeCredential(authMethod)
 	})
 	if nativeCredErr != nil {
-		return nil, fmt.Errorf("native authentication (%s): %w", envAuth, nativeCredErr)
+		return nil, fmt.Errorf("authentication (%s): %w", effectiveAuthMethod(authMethod), nativeCredErr)
 	}
-	if nativeHome == nil {
+	first := nativeHome == nil
+	if first {
 		t, err := newARMTransport(nativeCred, nil)
 		if err != nil {
 			return nil, err
@@ -578,12 +583,9 @@ func newNativeBackendFromEnv(logger *slog.Logger) (*nativeBackend, error) {
 			return nil, err
 		}
 		nativeGraph = g
-	}
-	if nativeWho == "" {
 		nativeWho = signedInAs(context.Background(), nativeCred)
+		logger.Info("signed in to Azure", "auth", effectiveAuthMethod(authMethod), "signed_in_as", nativeWho)
 	}
-	logger.Warn("development hybrid acquisition enabled: migrated commands use native ARM, the rest the Azure CLI",
-		"auth", effectiveAuthMethod(envLookup(envAuth)), "signed_in_as", nativeWho, "native_commands", len(nativeOps))
 	n := newNativeBackend(nativeHome, logger)
 	n.dir = nativeDir
 	n.graph = nativeGraph
@@ -631,7 +633,7 @@ func effectiveAuthMethod(method string) string {
 // newNativeBackend returns a backend on transport t whose directory
 // uses t for every tenant (tests replace dir.forTenant).
 func newNativeBackend(t *armTransport, logger *slog.Logger) *nativeBackend {
-	return &nativeBackend{arm: t, logger: logger, stats: map[string]*nativeStat{}, azLeft: map[string]int{},
+	return &nativeBackend{arm: t, logger: logger, stats: map[string]*nativeStat{}, unanswered: map[string]int{},
 		dir: &subscriptionDirectory{forTenant: func(string) (*armTransport, error) { return t, nil }}}
 }
 
@@ -657,10 +659,6 @@ func (n *nativeBackend) serve(command, sub string) (shaped, wire []byte, handled
 		return nil, nil, true, fmt.Errorf("native %s: subscription %q is not a subscription ID (GUID)", op.words, sub)
 	}
 	if !ok {
-		words, _, _ := parseAZCommand(command)
-		n.mu.Lock()
-		n.azLeft[words]++
-		n.mu.Unlock()
 		return nil, nil, false, nil
 	}
 	var items []json.RawMessage
@@ -875,8 +873,22 @@ func (n *nativeBackend) record(family string, pages, items int, err error) {
 	}
 }
 
-// logSummary writes one line per native command family and one line
-// listing the az command families still served by the Azure CLI.
+// countUnanswered records a read no native operation answers.
+func (n *nativeBackend) countUnanswered(command string) {
+	if n == nil {
+		return
+	}
+	words, _, _ := parseAZCommand(command)
+	if words == "" {
+		words = strings.Fields(command + " ?")[0]
+	}
+	n.mu.Lock()
+	n.unanswered[words]++
+	n.mu.Unlock()
+}
+
+// logSummary writes one line per command family and a summary line.
+// Reads no native operation answered are listed as a warning.
 func (n *nativeBackend) logSummary(start time.Time) {
 	if n == nil {
 		return
@@ -900,14 +912,16 @@ func (n *nativeBackend) logSummary(start time.Time) {
 			sort.Strings(keys)
 			attrs = append(attrs, "errors", strings.Join(keys, " "))
 		}
-		n.logger.Info("native ARM acquisition", attrs...)
+		n.logger.Info("Azure acquisition", attrs...)
 	}
-	left := make([]string, 0, len(n.azLeft))
-	for f, c := range n.azLeft {
+	left := make([]string, 0, len(n.unanswered))
+	for f, c := range n.unanswered {
 		left = append(left, fmt.Sprintf("%s=%d", f, c))
 	}
 	sort.Strings(left)
-	n.logger.Info("hybrid acquisition summary", "native_families", len(families),
-		"az_families", len(left), "elapsed", time.Since(start).Round(time.Millisecond).String())
-	n.logger.Debug("az command families still on the Azure CLI", "families", strings.Join(left, " "))
+	n.logger.Info("Azure acquisition summary", "families", len(families),
+		"elapsed", time.Since(start).Round(time.Millisecond).String())
+	if len(left) > 0 {
+		n.logger.Warn("reads without a native operation, not collected", "families", strings.Join(left, " "))
+	}
 }

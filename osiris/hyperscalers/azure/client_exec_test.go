@@ -1,43 +1,15 @@
-// client_exec_test.go - Tests for the Azure CLI execution helpers of
-// the OSIRIS JSON Microsoft Azure producer: classification of az error
-// output as transient (retried) or permanent (returned at once), the
-// item count logged for each collected type and the flags of the ACR
-// replication read.
+// client_exec_test.go - Tests for collector helpers of the OSIRIS JSON
+// Microsoft Azure producer: the item count logged for each collected
+// type and the registry named by the ACR replication read.
 
 package azure
 
 import (
-	"errors"
-	"strings"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
-
-func TestIsTransientAZError(t *testing.T) {
-	transient := []string{
-		"ERROR: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)",
-		"ERROR: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
-		"ERROR: (TooManyRequests) Too many requests, retry later",
-		"ERROR: (ServiceUnavailable) The service is temporarily unavailable",
-		"ERROR: HTTPSConnectionPool(host='management.example.com', port=443): Read timed out. (read timeout=60)",
-	}
-	permanent := []string{
-		"ERROR: (AuthorizationFailed) The client does not have authorization to perform action",
-		"ERROR: AADSTS530003: Your device is required to be managed to access this resource.",
-		"ERROR: (ResourceNotFound) The Resource 'LAB-VM01' was not found.",
-		"ERROR: unrecognized arguments: --bogus",
-		"",
-	}
-	for _, s := range transient {
-		if !isTransientAZError(s) {
-			t.Errorf("must be retried: %q", s)
-		}
-	}
-	for _, s := range permanent {
-		if isTransientAZError(s) {
-			t.Errorf("must not be retried: %q", s)
-		}
-	}
-}
 
 func TestSliceLenCountsEveryCollectedType(t *testing.T) {
 	mi := []SQLManagedInstance{{}, {}}
@@ -67,20 +39,21 @@ func TestSliceLenCountsEveryCollectedType(t *testing.T) {
 func TestACRReplicationsNameTheRegistry(t *testing.T) {
 	reg := "/subscriptions/" + nativeTestSub + "/resourceGroups/LAB-RG/providers/Microsoft.ContainerRegistry/registries/labacr01"
 	var sent []string
-	c := NewClient(nativeTestSub, quietLogger())
-	c.azExec = func(args []string) ([]byte, string, error) {
-		line := strings.Join(args, " ")
-		sent = append(sent, line)
-		if !strings.Contains(line, "--registry labacr01") {
-			return nil, "ERROR: the following arguments are required: --registry/-r", errors.New("exit status 2")
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.URL.Path)
+		if r.URL.Path != reg+"/replications" {
+			http.NotFound(w, r)
+			return
 		}
-		return []byte(`[{"id":"` + reg + `/replications/westeurope","name":"westeurope","location":"westeurope","provisioningState":"Succeeded"},` +
-			`{"id":"` + reg + `/replications/northeurope","name":"northeurope","location":"northeurope","provisioningState":"Succeeded","zoneRedundancy":"Enabled"}]`), "", nil
-	}
+		io.WriteString(w, `{"value":[{"id":"`+reg+`/replications/westeurope","name":"westeurope","location":"westeurope","properties":{"provisioningState":"Succeeded"}},`+
+			`{"id":"`+reg+`/replications/northeurope","name":"northeurope","location":"northeurope","properties":{"provisioningState":"Succeeded","zoneRedundancy":"Enabled"}}]}`)
+	}))
+	defer srv.Close()
+	c := serverClient(t, nativeTestSub, srv)
 	regs := []ContainerRegistry{{ID: reg, Name: "labacr01", ResourceGroup: "LAB-RG", Location: "westeurope"}}
 	c.collectACRReplications(regs)
-	if len(sent) != 1 || !strings.HasPrefix(sent[0], "acr replication list --registry labacr01 --resource-group LAB-RG") {
-		t.Fatalf("az commands: %q", sent)
+	if len(sent) != 1 || sent[0] != reg+"/replications" {
+		t.Fatalf("requests: %q", sent)
 	}
 	if len(regs[0].Replications) != 1 || regs[0].Replications[0].Location != "northeurope" {
 		t.Errorf("replications outside the home region: %+v", regs[0].Replications)

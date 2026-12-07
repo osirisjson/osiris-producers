@@ -1,6 +1,6 @@
 // native_directory.go - Native role assignment, principal name and
 // management group reads for the OSIRIS JSON Microsoft Azure producer
-// hybrid acquisition backend.
+// acquisition backend.
 //
 // The commands answered here do not map to one ARM list:
 //
@@ -412,9 +412,8 @@ func (n *nativeBackend) managementGroupEntities() ([]byte, error) {
 	return azShape(items)
 }
 
-// serveTenant answers a tenant-scope az command (run without
-// --subscription) when it is migrated; handled=false leaves it to the
-// Azure CLI.
+// serveTenant answers a tenant-scope read (one that does not depend on
+// the subscription). handled is false for any other read.
 func (n *nativeBackend) serveTenant(command string) (out []byte, handled bool, err error) {
 	if n == nil {
 		return nil, false, nil
@@ -428,8 +427,5 @@ func (n *nativeBackend) serveTenant(command string) (out []byte, handled bool, e
 		out, err = n.servicePrincipal(flags["--id"])
 		return out, true, err
 	}
-	n.mu.Lock()
-	n.azLeft[words]++
-	n.mu.Unlock()
 	return nil, false, nil
 }
