@@ -266,7 +266,7 @@ func TestTransformSubnetNSGConnections(t *testing.T) {
 
 	subnetIDMap := map[string]string{
 		"/sub/labsubnet1": "azure::/sub/labsubnet1",
-		"/sub/subnet2": "azure::/sub/subnet2",
+		"/sub/subnet2":    "azure::/sub/subnet2",
 	}
 	nsgIDMap := map[string]string{
 		"/sub/labnsg1": "azure::/sub/labnsg1",
@@ -496,7 +496,7 @@ func TestTransformVNetToSubnetConnections(t *testing.T) {
 	}
 	subnetIDMap := map[string]string{
 		"/sub/labvnet1/subnets/labsubnet1": "azure::/sub/labvnet1/subnets/labsubnet1",
-		"/sub/nosubnets":             "azure::/sub/nosubnets",
+		"/sub/nosubnets":                   "azure::/sub/nosubnets",
 	}
 	vnetIDMap := map[string]string{
 		"/sub/labvnet1": "azure::/sub/labvnet1",
