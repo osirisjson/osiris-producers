@@ -26,9 +26,9 @@
 // (e.g. cross-subscription VNet peerings reference remote subscription
 // IDs as resources).
 //
-// For multi-tenant environments, users run the producer once per tenant
-// (each az login authenticates to one tenant). The output hierarchy
-// naturally separates tenants into their own directories.
+// A user sign-in reaches every tenant the account belongs to. A tenant
+// that needs its own sign-in is skipped and counted in the log. The
+// output hierarchy separates tenants into their own directories.
 //
 // For an introduction to OSIRIS JSON Producer for Microsoft Azure see:
 // [OSIRIS-JSON-AZURE]: https://docs.osirisjson.org/osiris-producers/hyperscalers/microsoft-azure/
@@ -1225,42 +1225,43 @@ Common flags:
   -o, --output          Output directory (required for multi/all/CSV mode)
                         Hierarchy: <output>/<TenantID>/<timestamp>/<SubName>.json
   --auth                Authentication method (default OSIRIS_AZURE_AUTH
-  						else browser): browser, device-code,
-						client-secret, client-certificate,
-						managed-identity, workload-identity
+                        else browser): browser, device-code,
+                        client-secret, client-certificate,
+                        managed-identity, workload-identity
   --tenant              Microsoft Entra tenant ID: limits --all and the
                         interactive selection to one tenant (optional)
   --region              Filter to a specific Azure region (optional)
   --safe-failure-mode   Secret handling: fail-closed (default),
-  						log-and-redact, off ` + osirismeta.PurposeHelp() + `
+                        log-and-redact, off
+` + osirismeta.PurposeHelp() + `
   --include-raw-body    When combined with --purpose audit, attach the
-  						full ARM object returned by Azure ARM for each
-						resource under extensions["osiris.azure.arm"].body
-						(JSON string), including fields still not mapped
-						to OSIRIS JSON. Secrets are redacted.
-						extensions["osiris.azure.arm"].source is "arm"
-						for the captured object or "struct" when only
+                        full ARM object returned by Azure ARM for each
+                        resource under extensions["osiris.azure.arm"].body
+                        (JSON string), including fields still not mapped
+                        to OSIRIS JSON. Secrets are redacted.
+                        extensions["osiris.azure.arm"].source is "arm"
+                        for the captured object or "struct" when only
                         decoded fields are available.
 
 Other (Generate CSV template for batch collection):
   osirisjson-producer azure template --generate
 
 Authentication methods (--auth):
-  browser              	Default. Signs in once with 'osirisjson-producer azure login'
-  						(or at the first run on a terminal), the sign-in
-                       	is saved for later runs.
-						'osirisjson-producer azure logout' removes it.
-  device-code          	Device code (no local browser).
-  client-secret        	Service principal Azure SPN: AZURE_TENANT_ID,
-  						AZURE_CLIENT_ID, AZURE_CLIENT_SECRET.
-  client-certificate   	Service principal Azure SPN: AZURE_TENANT_ID,
-  						AZURE_CLIENT_ID, AZURE_CLIENT_CERTIFICATE_PATH
-						(PEM key and certificate).
-  managed-identity     	Azure VM or App Service identity
-  						(AZURE_CLIENT_ID for a user-assigned identity).
-  workload-identity    	AZURE_TENANT_ID, AZURE_CLIENT_ID,
-                       	AZURE_FEDERATED_TOKEN_FILE (e.g. AKS workload
-						identity).
+  browser              Default. Signs in once with
+                       'osirisjson-producer azure login' (or at the first
+                       run on a terminal) and saves the sign-in for later
+                       runs. 'osirisjson-producer azure logout' removes it.
+  device-code          Device code (no local browser).
+  client-secret        Service principal Azure SPN: AZURE_TENANT_ID,
+                       AZURE_CLIENT_ID, AZURE_CLIENT_SECRET.
+  client-certificate   Service principal Azure SPN: AZURE_TENANT_ID,
+                       AZURE_CLIENT_ID, AZURE_CLIENT_CERTIFICATE_PATH
+                       (PEM key and certificate).
+  managed-identity     Azure VM or App Service identity
+                       (AZURE_CLIENT_ID for a user-assigned identity).
+  workload-identity    AZURE_TENANT_ID, AZURE_CLIENT_ID,
+                       AZURE_FEDERATED_TOKEN_FILE (e.g. AKS workload
+                       identity).
   Secrets are read from the environment only, never from flags.
 
 Multi-tenant:
