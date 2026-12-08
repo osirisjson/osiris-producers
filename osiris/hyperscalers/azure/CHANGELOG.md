@@ -21,17 +21,161 @@ the release-level index of which producers shipped under each tag.
 
 ---
 
-## [Unreleased]
+## [0.7.0] - 2026-12-08
+
+### Added
+
+- `login` and `logout` subcommands: Microsoft Entra ID sign-in in the
+  browser (or with `--use-device-code`) without an application
+  registration, using the Microsoft Azure CLI public client unless
+  `OSIRIS_AZURE_INTERACTIVE_CLIENT_ID` names another, in the account's
+  home tenant unless `login --tenant` names one. The refresh token is
+  saved in a file readable by the user only and reused by later runs;
+  `logout` deletes it. Service principals (client secret, certificate,
+  workload identity) and managed identity are read from the standard
+  `AZURE_*` environment variables and never saved; user sign-in never
+  reads them, so a principal left in the environment cannot take its
+  place.
+- `--auth` selects the authentication method: `browser` (default),
+  `device-code`, `client-secret`, `client-certificate`,
+  `managed-identity` or `workload-identity`. Its default is the
+  `OSIRIS_AZURE_AUTH` environment variable, then `browser`. An unknown
+  method is rejected before any request. Secrets are read from the
+  environment only, never from flags.
+- The run log names the signed-in identity once (`signed in to Azure`,
+  with the method and account), reports one `Azure acquisition` line per
+  read family (calls, pages, items, failures by ARM status and code) and
+  ends with an `Azure acquisition summary`.
+- With `--purpose audit`, the `logical.subscription` group carries the
+  subscription's own tags, read from Azure Resource Manager (the Azure
+  CLI subscription context never returned them). They are left out at
+  `--purpose documentation` because they often name people (billing,
+  financial and technical contacts).
 
 ### Changed
 
+- **Breaking:** the Azure CLI is no longer required or called. Every
+  read goes to Azure Resource Manager, the Resource Graph API and
+  Microsoft Graph directly, with pinned api-versions and every result
+  page followed: subscriptions and tenants (selection by ID or name,
+  `--all` and the interactive selection across every tenant the account
+  belongs to), resource groups, management locks, every resource
+  collector, the per-resource child and detail reads, diagnostic
+  settings, Resource Graph enrichment, ARM timestamps, the management
+  group hierarchy, the `--purpose audit` role assignments with role
+  names from the subscription role definitions, principal names from one
+  batched Microsoft Graph lookup, and effective route tables through the
+  `effectiveRouteTable` action. The `resource-graph` CLI extension is no
+  longer needed.
+- **Breaking:** an `az login` session is not used. Sign in with
+  `osirisjson-producer azure login` (or at the first interactive run),
+  or select a service principal, managed identity or workload identity
+  with `--auth` or `OSIRIS_AZURE_AUTH` and the `AZURE_*` environment
+  variables. Automation that relied on `az login --service-principal`
+  sets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`
+  (or `AZURE_CLIENT_CERTIFICATE_PATH`) and `--auth client-secret` (or
+  `client-certificate`).
+- A tenant that needs its own interactive sign-in (for example
+  multi-factor authentication) is skipped during discovery and counted
+  in the log. When Microsoft Graph access is denied, role assignments
+  are kept without principal names and the run continues. Without the
+  `effectiveRouteTable/action` permission, effective route collection
+  is skipped as before.
+- **Breaking:** command line errors (an unknown flag or an invalid
+  `--auth`, `--purpose` or `--safe-failure-mode` value, conflicting or
+  missing selection flags, `--all` or `--source` without `--output`,
+  an unexpected argument, invalid `login` or `logout` arguments) exit
+  with status 2 instead of 1, in the standalone and the bundled
+  binary. Runtime and collection errors still exit with status 1. An
+  argument that is not a flag was ignored before and is now rejected.
+- Throttled and failed requests are retried up to 10 times, honoring
+  `Retry-After` up to 120 seconds, with 120 seconds per attempt and
+  15 minutes per read.
+- **Breaking:** a private endpoint now `contains` its network interface
+  (forward), replacing the private endpoint -> NIC `network` connection.
+  Azure creates and deletes that NIC with the private endpoint and no
+  other resource can use it. The private endpoint -> subnet `network`
+  connection is no longer emitted when the private endpoint NIC is in
+  the document: the NIC -> subnet `network` connection already places it
+  so the subnet is stated once. It is kept for a private endpoint whose
+  NIC is not in the document. IDs of the replaced connections change.
+- With `--include-raw-body`, `extensions["osiris.azure.arm"].body` is
+  the object returned by Azure Resource Manager (resource properties
+  under `properties`, ARM field names) instead of the object printed
+  by the Azure CLI. The CLI-added `resourceGroup` member is no longer
+  present; the resource group is part of the ARM ID. Mapped OSIRIS
+  JSON fields are unchanged.
+- The producer now depends on the Microsoft Azure SDK for Go core module
+  (`github.com/Azure/azure-sdk-for-go/sdk/azcore` v1.24.0) for the
+  Azure Resource Manager request pipeline (authentication header,
+  retry with `Retry-After` for throttling and server errors). Building
+  the module now requires Go 1.26 or later. No other authentication
+  or third-party library is used: Microsoft Entra ID sign-in is
+  implemented with the Go standard library.
+- `go.sum` lists checksums for `github.com/stretchr/testify` and
+  `go.yaml.in/yaml/v3`. They are test dependencies of `azcore` itself;
+  `go mod tidy` records them so the tests of imported packages can be
+  verified. Neither is imported by, or compiled into, any producer
+  binary or test.
 - CLI help, the subscription catalog template and package
   documentation use approved synthetic subscription and tenant GUIDs
   (`00000000-0000-N000-8000-00000000XXXX`). Emitted documents are
-  unchanged; the behavior version stays `0.6.0`.
+  unchanged.
 - The hub-spoke fixtures use approved synthetic GUIDs and `RG-LAB-*`
   resource groups; the goldens were regenerated by the producer and
   differ only by those identifiers and the group IDs derived from them.
+
+### Removed
+
+- The Azure CLI preflight (`az` on `PATH`, automatic installation of
+  the `resource-graph` extension) and the retry of transient Azure CLI
+  errors.
+
+### Fixed
+
+- A `network.peering` connection between two VNets of the exported
+  subscription no longer depends on collection order. Both sides of
+  the link share one connection ID; the side with the lowest ARM ID now
+  always provides its name, source, target, tags and peering flags, so
+  repeated exports of an unchanged subscription are identical.
+  Connection IDs are unchanged.
+- `metadata.scope.regions` is sorted, its order no longer varies
+  between runs.
+- A subscription selected by display name (`--subscription <name>` or
+  the interactive picker) no longer empties every Resource Graph and ARM
+  timestamp read: the queries and ARM URLs now use the resolved
+  subscription ID instead of the name, which matched no row. Audit
+  exports of such runs regain graph envelopes (`kind`, `sku`, `identity`
+  provisioning state, public network access), VM power state, the
+  properties of resources listed by resource type, NSG flow logs, data
+  collection rule associations, Arc machine extensions, Key Vault and
+  SQL server TLS settings, and `created_at`/`changed_at` timestamps.
+  Runs selected by subscription ID are unchanged.
+- Storage account firewall IP rules are emitted in
+  `network_acls.ip_ranges` (audit). The Azure CLI prints the address as
+  `ipAddressOrRange` while the decoder read only `value`, so every
+  address was empty and no IP rule was ever exported.
+- Network security group rules that name application security groups
+  as their source or destination carry them in
+  `source_application_security_groups` and
+  `destination_application_security_groups` (ARM IDs, audit). Such
+  rules were exported with no source or destination at all.
+- Container registry geo-replications outside the home region are
+  emitted in the `replications` extension. The registry was passed as
+  `--name`, which the Azure CLI rejects for this read, so no replication
+  was ever collected.
+- App Service web apps carry their inbound address in `inbound_ip`.
+  The Azure CLI web app list never printed `inboundIpAddress`, so the
+  property was always missing.
+- Key Vault and SQL server TLS/network enrichment, Arc machine
+  extensions and NSG flow logs read every Resource Graph result page;
+  they previously stopped after the first 1000 rows, silently dropping
+  the rest in larger subscriptions.
+- The `collected` log line reports the real count for every collected
+  type. Twenty types, among them scale sets, availability sets, SQL
+  managed instances, SQL virtual machines, Logic Apps, Data Factory and
+  autoscale settings, were logged with `count=0` although their
+  resources were exported. The document is unchanged.
 
 ---
 
@@ -1178,8 +1322,9 @@ Initial Microsoft Azure producer release.
   `microsoft-azure-<timestamp>-<SubscriptionName>.json`.
 
 [Unreleased]: ../../../CHANGELOG.md
-[0.5.2]: ../../../CHANGELOG.md#070---2026-08-29
+[0.7.0]: ../../../CHANGELOG.md#0160---2026-12-08
 [0.6.0]: ../../../CHANGELOG.md#090---2026-11-08
+[0.5.2]: ../../../CHANGELOG.md#052---2026-08-29
 [0.5.0]: ../../../CHANGELOG.md#050---2026-04-29
 [0.4.0]: ../../../CHANGELOG.md#040---2026-04-25
 [0.3.0]: ../../../CHANGELOG.md#030---2026-04-20

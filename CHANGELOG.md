@@ -40,6 +40,59 @@ OSIRIS JSON core schema itself, see the [OSIRIS JSON Repository](https://github.
 
 ---
 
+## [0.16.0] - 2026-12-08
+
+The Microsoft Azure OSIRIS JSON producer behavior version 0.7.0: native
+acquisition from Azure Resource Manager, Resource Graph and Microsoft
+Graph with built-in Microsoft Entra ID sign-in, and removed dependency
+on the Azure CLI. No other OSIRIS JSON producer's emitted documents or
+behavior version changed.
+
+| Producer | Behavior version |
+|----------|------------------|
+| Amazon Web Services OSIRIS JSON producer | 0.2.0 (no change) |
+| Microsoft Azure OSIRIS JSON producer | [0.7.0](osiris/hyperscalers/azure/CHANGELOG.md#070---2026-12-08) |
+| Cisco APIC OSIRIS JSON producer | 0.4.0 (no change) |
+| Cisco IOS-XE OSIRIS JSON producer | 0.2.0 (no change) |
+| Cisco NX-OS OSIRIS JSON producer | 0.2.1 (no change) |
+| Cisco Catalyst SD-WAN Manager OSIRIS JSON producer | 0.2.0 (no change) |
+| HPE Aruba Networking Central OSIRIS JSON producer | 0.2.0 (no change) |
+
+### Highlights (Microsoft Azure 0.7.0)
+- **Breaking - no Azure CLI is need:** every read goes to Azure Resource
+  Manager, the Resource Graph API and Microsoft Graph directly, with
+  pinned api-versions and every result page followed. The Azure CLI, its
+  `resource-graph` extension and an `az login` session are no longer
+  required or used.
+- **Breaking - topology:** a private endpoint `contains` its network
+  interface, the private endpoint -> subnet connection is emitted only
+  when that interface is not in the document.
+- **Breaking - command line:** command line errors exit with status 2
+  instead of 1, and an unexpected argument is rejected.
+- **Authentication:** `osirisjson-producer azure login`/`logout`
+  (browser or device code, saved sign-in readable by the user only)
+  and `--auth` (or `OSIRIS_AZURE_AUTH`) for client secret, client
+  certificate, managed identity and workload identity, with secrets
+  read from the `AZURE_*` environment variables only.
+- **Fixes:** subscriptions selected by name, storage firewall IP
+  rules, NSG rules with application security groups, container
+  registry geo-replications, web app inbound addresses, Resource Graph
+  enrichment beyond 1000 rows and deterministic peering connections.
+
+See the [Microsoft Azure changelog](osiris/hyperscalers/azure/CHANGELOG.md#070---2026-12-08).
+
+### Changed
+- `go.mod`: the module requires Go 1.26 or later and depends on
+  `github.com/Azure/azure-sdk-for-go/sdk/azcore` v1.24.0 (Microsoft
+  Azure producer only).
+- `osirisjson-producer` (bundled build): a built-in vendor error that
+  names its own exit status is returned with that status instead of 1.
+- `testdata-policy-allowlist.json`: exceptions for the Microsoft
+  Azure sign-in constants (Instance Metadata Service address, loopback
+  redirect addresses, Azure CLI public client ID); the fixture
+  exceptions follow the fixtures to their Azure Resource Manager form.
+- The new producer issue template no longer shows an Azure CLI example.
+
 ## [0.15.0] - 2026-12-02
 
 The HPE Aruba Networking Central OSIRIS JSON producer behavior version
@@ -1069,7 +1122,8 @@ Initial SDK release. No producers shipped under this tag.
 - Removed empty `common/` stubs (replaced by `pkg/sdk/`).
 - Updated `.gitignore` for Go.
 
-[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/osirisjson/osiris-producers/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/osirisjson/osiris-producers/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/osirisjson/osiris-producers/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/osirisjson/osiris-producers/compare/v0.12.0...v0.13.0
