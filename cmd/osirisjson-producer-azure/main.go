@@ -56,6 +56,9 @@ func main() {
 
 	if err := azure.Run(args); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		if azure.IsUsageError(err) {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 }

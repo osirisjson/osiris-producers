@@ -19,6 +19,7 @@ package azure
 import (
 	"bufio"
 	"encoding/csv"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,6 +29,26 @@ import (
 
 	"go.osirisjson.org/producers/pkg/osirismeta"
 )
+
+// usageError is invalid command line input. The binary exits with
+// status 2 for it, 1 for every other error.
+type usageError struct{ err error }
+
+func (e usageError) Error() string { return e.err.Error() }
+func (e usageError) Unwrap() error { return e.err }
+
+// ExitCode is the process exit status for a command line error.
+func (usageError) ExitCode() int { return 2 }
+
+// usagef returns a usageError with a formatted message.
+func usagef(format string, a ...any) error { return usageError{fmt.Errorf(format, a...)} }
+
+// IsUsageError reports whether err comes from invalid command line
+// input, which the calling binary maps to exit status 2.
+func IsUsageError(err error) bool {
+	var u usageError
+	return errors.As(err, &u)
+}
 
 // ParseFlags parses CLI flags for the Azure producer and returns a Config.
 func ParseFlags(args []string) (*Config, error) {
@@ -61,13 +82,16 @@ func ParseFlags(args []string) (*Config, error) {
 	fs.BoolVar(&includeRawBody, "include-raw-body", false, "attach the full ARM object, secrets redacted, under extensions[\"osiris.azure.arm\"].body (audit mode only; carries fields still not mapped to OSIRIS JSON)")
 
 	if err := fs.Parse(args); err != nil {
-		return nil, err
+		return nil, usageError{err}
+	}
+	if fs.NArg() > 0 {
+		return nil, usagef("unexpected argument %q", fs.Arg(0))
 	}
 
 	// The authentication method applies to every Azure request of the
 	// run, subscription discovery included.
 	if err := setAuthMethod(auth); err != nil {
-		return nil, fmt.Errorf("invalid --auth value: %w", err)
+		return nil, usageError{fmt.Errorf("invalid --auth value: %w", err)}
 	}
 
 	// Validate safe failure mode.
@@ -75,12 +99,12 @@ func ParseFlags(args []string) (*Config, error) {
 	case "fail-closed", "log-and-redact", "off":
 		// valid
 	default:
-		return nil, fmt.Errorf("invalid --safe-failure-mode value %q: must be fail-closed, log-and-redact, or off", safeFail)
+		return nil, usagef("invalid --safe-failure-mode value %q: must be fail-closed, log-and-redact, or off", safeFail)
 	}
 
 	purpose, err := osirismeta.ParsePurpose(purposeStr)
 	if err != nil {
-		return nil, err
+		return nil, usageError{err}
 	}
 
 	// Mutual exclusivity checks.
@@ -95,7 +119,7 @@ func ParseFlags(args []string) (*Config, error) {
 		modes++
 	}
 	if modes > 1 {
-		return nil, fmt.Errorf("--subscription, --all, and --source are mutually exclusive: use one")
+		return nil, usagef("--subscription, --all and --source are mutually exclusive: use one")
 	}
 	if modes == 0 {
 		// No mode specified - launch interactive subscription picker.
@@ -123,7 +147,7 @@ func ParseFlags(args []string) (*Config, error) {
 	// --all: auto-discover subscriptions.
 	if all {
 		if output == "" {
-			return nil, fmt.Errorf("--all requires --output directory")
+			return nil, usagef("--all requires --output directory")
 		}
 		targets, err := discoverSubscriptions(tenant)
 		if err != nil {
@@ -142,7 +166,7 @@ func ParseFlags(args []string) (*Config, error) {
 	// --source CSV.
 	if source != "" {
 		if output == "" {
-			return nil, fmt.Errorf("--source requires --output directory")
+			return nil, usagef("--source requires --output directory")
 		}
 		targets, err := parseCSV(source)
 		if err != nil {
@@ -175,7 +199,7 @@ func ParseFlags(args []string) (*Config, error) {
 		})
 	}
 	if len(cfg.Targets) == 0 {
-		return nil, fmt.Errorf("--subscription requires at least one subscription ID")
+		return nil, usagef("--subscription requires at least one subscription ID")
 	}
 
 	return cfg, nil
