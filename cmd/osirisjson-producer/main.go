@@ -11,6 +11,7 @@ self-contained and can also be invoked directly.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -84,7 +85,7 @@ func main() {
 		}
 		if err := runner(vendorArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			os.Exit(1)
+			os.Exit(exitStatus(err))
 		}
 		return
 	}
@@ -230,4 +231,15 @@ func discoverVendorBinaries() []string {
 	}
 
 	return vendors
+}
+
+// exitStatus is the exit status for an error of a built-in vendor:
+// the status the error names through an ExitCode method (2 for a
+// command line error), 1 otherwise.
+func exitStatus(err error) int {
+	var coded interface{ ExitCode() int }
+	if errors.As(err, &coded) {
+		return coded.ExitCode()
+	}
+	return 1
 }

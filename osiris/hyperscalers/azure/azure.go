@@ -37,6 +37,8 @@
 package azure
 
 import (
+	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -1005,6 +1007,9 @@ func Run(args []string) error {
 	}
 
 	cfg, err := ParseFlags(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil // the flag set printed its usage
+	}
 	if err != nil {
 		return err
 	}

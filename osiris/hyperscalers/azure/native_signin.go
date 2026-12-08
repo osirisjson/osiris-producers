@@ -311,8 +311,15 @@ func runLogin(args []string) error {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	tenant := fs.String("tenant", "", "Microsoft Entra ID tenant ID or domain (default: the account's home tenant)")
 	deviceCode := fs.Bool("use-device-code", false, "sign in with a device code instead of a browser")
-	if err := fs.Parse(args); err != nil {
-		return err
+	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil // the flag set printed its usage
+	}
+	if err != nil {
+		return usageError{err}
+	}
+	if fs.NArg() > 0 {
+		return usagef("login: unexpected argument %q", fs.Arg(0))
 	}
 	store, err := defaultSignInStore()
 	if err != nil {
@@ -349,7 +356,7 @@ func runLogin(args []string) error {
 // runLogout implements "azure logout".
 func runLogout(args []string) error {
 	if len(args) > 0 {
-		return fmt.Errorf("logout takes no arguments")
+		return usagef("logout takes no arguments")
 	}
 	store, err := defaultSignInStore()
 	if err != nil {
