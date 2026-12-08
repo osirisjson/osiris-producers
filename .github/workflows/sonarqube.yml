@@ -23,6 +23,9 @@ jobs:
   sonarqube:
     name: Tests & SonarQube Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -39,13 +42,20 @@ jobs:
       - name: Run tests with coverage
         run: go test -count=1 ./... -coverprofile=coverage.out -covermode=atomic
 
+      # Pull requests from forks receive no OIDC token, so they are not
+      # analyzed. Organization and project key come from
+      # sonar-project.properties.
+      - name: SonarQube authentication
+        if: >
+          github.event_name == 'push' ||
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+
       - name: SonarQube Scan
         if: >
           github.event_name == 'push' ||
           github.event.pull_request.head.repo.full_name == github.repository
-        uses: sonarsource/sonarqube-scan-action@713881670b6b3676cda39549040e2d88c70d582e # v8.2.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           args: >
             -Dsonar.go.coverage.reportPaths=coverage.out
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

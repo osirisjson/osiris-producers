@@ -10,6 +10,15 @@
       "review_by": "2027-06-01"
     },
     {
+      "path": ".github/workflows/sonarqube.yml",
+      "rule": "OSIRIS-PR-TDP-010",
+      "fingerprint": "sha256:6f4a2ec736e3f361b43136f356b941fd",
+      "reason": "id-token: write is the GitHub Actions job permission that lets SonarQube secretless analysis request a GitHub OIDC token, it is a permission level, not a credential value",
+      "owner": "Tia Zanella @skhell <tiazanella@osirisjson.org>",
+      "issue": "feature/ci-sonarqube-secretless",
+      "review_by": "2027-06-01"
+    },
+    {
       "path": "README.md",
       "rule": "OSIRIS-PR-TDP-004",
       "fingerprint": "sha256:0047c2a15c876d1e30ba8ef79aee532a",
