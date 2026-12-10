@@ -799,3 +799,26 @@ func TestGoldenHubSpokeIdentityContract(t *testing.T) {
 		t.Error("hub: route table -> internal load balancer next hop not resolved inside the hub document")
 	}
 }
+
+// TestCollect_LogsElapsed checks that the acquisition summary and the
+// end-of-collection log line carry the elapsed time as a
+// machine-readable duration.
+func TestCollect_LogsElapsed(t *testing.T) {
+	dir := filepath.Join(goldenRoot, "hub-spoke", "hub")
+	rec, logger := testharness.NewLogRecorder()
+	ctx := testharness.NewTestContext(t)
+	ctx.Logger = logger
+	sc := loadScenario(t, dir)
+	srv := fixtureServer(t, dir, nil)
+	client := NewClient(sc.Subscription, logger)
+	client.native = newNativeBackend(testTransport(t, srv), logger)
+	client.native.graph = testGraphTransport(t, srv)
+	p := NewProducer(SubscriptionTarget{SubscriptionID: sc.Subscription, SubscriptionName: sc.SubscriptionName},
+		&Config{Purpose: "documentation"})
+	p.client = client
+	if _, err := p.Collect(ctx); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	rec.AssertDuration(t, "Azure acquisition summary", "elapsed")
+	rec.AssertDuration(t, "Azure collection complete", "elapsed")
+}

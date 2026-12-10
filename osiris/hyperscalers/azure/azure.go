@@ -53,7 +53,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-azure"
-	generatorVersion = "0.7.0"
+	generatorVersion = "0.7.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/hyperscalers/microsoft-azure/"
 )
 
@@ -74,6 +74,7 @@ func NewProducer(target SubscriptionTarget, cfg *Config) *Producer {
 // Collect reads the subscription from Azure Resource Manager and builds
 // an OSIRIS JSON document.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
+	start := time.Now()
 	client := p.client
 	if client == nil {
 		client = NewClient(p.target.SubscriptionID, ctx.Logger)
@@ -978,6 +979,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		"resources", len(doc.Topology.Resources),
 		"connections", len(doc.Topology.Connections),
 		"groups", len(doc.Topology.Groups),
+		slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
 	)
 
 	return doc, nil
@@ -1062,6 +1064,7 @@ func runSingle(cfg *Config) error {
 // runBatch executes batch collection across multiple subscriptions.
 // Output hierarchy: outputDir/TenantID/timestamp/SubscriptionName.json
 func runBatch(cfg *Config, logger *slog.Logger) error {
+	start := time.Now()
 	logger.Info("starting batch collection",
 		"subscriptions", len(cfg.Targets),
 		"output", cfg.OutputDir,
@@ -1162,9 +1165,9 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 	}
 
 	if failed > 0 {
-		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed)
+		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	} else {
-		logger.Info("batch completed", "succeeded", succeeded)
+		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	}
 
 	return nil

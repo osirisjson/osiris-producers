@@ -21,6 +21,21 @@ the release-level index of which producers shipped under each tag.
 
 ---
 
+## [0.7.1] - 2026-12-10
+
+The run log reports elapsed time.
+Emitted OSIRIS JSON documents are identical to `0.7.0` apart from the
+`metadata.generator.version` bump.
+
+### Changed
+- `Azure collection complete` carries `elapsed`, the collection time
+  of the subscription. `batch completed` and `batch completed with
+  failures` carry `elapsed`, the time of the whole batch run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+- `Azure acquisition summary` writes `elapsed` as a duration instead of
+  a string. Text output is unchanged.
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
@@ -1322,6 +1337,7 @@ Initial Microsoft Azure producer release.
   `microsoft-azure-<timestamp>-<SubscriptionName>.json`.
 
 [Unreleased]: ../../../CHANGELOG.md
+[0.7.1]: ../../../CHANGELOG.md#0161---2026-12-10
 [0.7.0]: ../../../CHANGELOG.md#0160---2026-12-08
 [0.6.0]: ../../../CHANGELOG.md#090---2026-11-08
 [0.5.2]: ../../../CHANGELOG.md#052---2026-08-29

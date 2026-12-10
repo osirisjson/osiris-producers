@@ -920,7 +920,7 @@ func (n *nativeBackend) logSummary(start time.Time) {
 	}
 	sort.Strings(left)
 	n.logger.Info("Azure acquisition summary", "families", len(families),
-		"elapsed", time.Since(start).Round(time.Millisecond).String())
+		slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	if len(left) > 0 {
 		n.logger.Warn("reads without a native operation, not collected", "families", strings.Join(left, " "))
 	}
