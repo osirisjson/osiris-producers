@@ -23,6 +23,12 @@ the release-level index of which producers shipped under each tag.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+The run log reports elapsed time for pipeline dashboards and CI, plus
+test and documentation updates. Emitted OSIRIS JSON documents are
+identical to `0.2.1` apart from the `metadata.generator.version` bump.
+
 ### Added
 
 - Source-to-golden test (`TestGolden`): an in-memory NX-API serves
@@ -37,9 +43,13 @@ the release-level index of which producers shipped under each tag.
 
 ### Changed
 
+- `NX-OS collection complete` carries `elapsed`, the collection time of
+  the device. `batch completed` and `batch completed with failures`
+  carry `elapsed`, the time of the whole batch run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
 - CLI usage example targets `lab-sw01.example.com`, a reserved example
-  hostname. Emitted documents are unchanged; the behavior version
-  stays `0.2.1`.
+  hostname. Emitted documents are unchanged.
 - The `--secrets-file` example in the 0.2.0 entry below uses RFC 5737
   documentation addresses; the described behavior is unchanged.
 
@@ -669,6 +679,7 @@ changes are listed below with their module-tag context.
   `cisco-nxos-<timestamp>-<hostname>.json`.
 
 [Unreleased]: ../../../../CHANGELOG.md
+[0.2.2]: ../../../../CHANGELOG.md#0161---2026-12-10
 [0.2.1]: ../../../../CHANGELOG.md#0110---2026-11-14
 [0.2.0]: ../../../../CHANGELOG.md#070---2026-08-29
 [0.1.0]: ../../../../CHANGELOG.md#010---2026-03-21

@@ -29,7 +29,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-cisco-nxos"
-	generatorVersion = "0.2.1"
+	generatorVersion = "0.2.2"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/network/cisco"
 )
 
@@ -131,6 +131,7 @@ func runSingle(cfg *Config) error {
 // run (succeeded == 0) is fatal the same contract run.RunBatch
 // provided when this producer went through it.
 func runBatch(cfg *Config) error {
+	start := time.Now()
 	logger := defaultLogger()
 
 	if err := os.MkdirAll(cfg.OutputDir, 0755); err != nil {
@@ -186,9 +187,9 @@ func runBatch(cfg *Config) error {
 		return fmt.Errorf("all %d targets failed", failed)
 	}
 	if failed > 0 {
-		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed)
+		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	} else {
-		logger.Info("batch completed", "succeeded", succeeded)
+		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	}
 	return nil
 }
@@ -219,6 +220,7 @@ type Producer struct {
 
 // Collect queries the NX-OS device and builds an OSIRIS document.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
+	start := time.Now()
 	client := p.client
 	if client == nil {
 		client = NewClient(p.target, p.cfg.InsecureTLS, ctx.Logger)
@@ -579,6 +581,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		"resources", len(doc.Topology.Resources),
 		"connections", len(doc.Topology.Connections),
 		"groups", len(doc.Topology.Groups),
+		slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
 	)
 
 	return doc, nil

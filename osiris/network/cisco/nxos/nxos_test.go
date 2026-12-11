@@ -1611,3 +1611,18 @@ func contains(members []string, id string) bool {
 	}
 	return false
 }
+
+// TestCollect_LogsElapsed checks that the end-of-collection log line
+// carries the collection time as a machine-readable duration.
+func TestCollect_LogsElapsed(t *testing.T) {
+	ts := fixtureServer(t)
+	defer ts.Close()
+
+	producer, ctx := newTestProducer(t, ts, "")
+	rec, logger := testharness.NewLogRecorder()
+	ctx.Logger = logger
+	if _, err := producer.Collect(ctx); err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	rec.AssertDuration(t, "NX-OS collection complete", "elapsed")
+}
