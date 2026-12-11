@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"go.osirisjson.org/producers/osiris/network/cisco/run"
 	"go.osirisjson.org/producers/pkg/sdk"
@@ -21,7 +22,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-cisco-iosxe"
-	generatorVersion = "0.2.0"
+	generatorVersion = "0.2.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/network/cisco"
 )
 
@@ -96,6 +97,7 @@ func (p *Producer) connect(logger *slog.Logger) (querier, string, error) {
 // Every other operation is optional: its failure is logged, recorded
 // and leaves the document partial.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
+	start := time.Now()
 	src, transport, err := p.connect(ctx.Logger)
 	if err != nil {
 		return nil, err
@@ -274,6 +276,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		"resources", len(doc.Topology.Resources),
 		"connections", len(doc.Topology.Connections),
 		"groups", len(doc.Topology.Groups),
+		slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
 	)
 
 	return doc, nil
