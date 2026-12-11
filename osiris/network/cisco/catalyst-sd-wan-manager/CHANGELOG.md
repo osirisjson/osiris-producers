@@ -24,6 +24,20 @@ the release-level index of which producers shipped under each tag.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+Log-only release, the run log reports elapsed time.
+Emitted OSIRIS JSON documents are identical to `0.2.0` apart from the
+`metadata.generator.version` bump.
+
+### Changed
+- `export complete` and `export complete with partial documents` carry
+  `elapsed`, the time of the whole run from sign-in to the last
+  document written. Sites are collected in one pass, so there is no
+  per-site time.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+
 ## [0.2.0] - 2026-11-21
 
 > [!WARNING]
@@ -511,5 +525,6 @@ Initial Cisco vManage producer release.
   extra per-device calls did not add new modeled fields.
 
 [Unreleased]: ../../../../CHANGELOG.md
+[0.2.1]: ../../../../CHANGELOG.md#0161---2026-12-10
 [0.2.0]: ../../../../CHANGELOG.md#0130---2026-11-21
 [0.1.0]: ../../../../CHANGELOG.md#070---2026-08-29
