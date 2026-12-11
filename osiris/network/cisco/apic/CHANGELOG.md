@@ -25,6 +25,19 @@ the release-level index of which producers shipped under each tag.
 
 ---
 
+## [0.4.1] - 2026-12-10
+
+Log-only release, the run log reports elapsed time for pipeline
+dashboards and CI. Emitted OSIRIS JSON documents are identical to
+`0.4.0` apart from the `metadata.generator.version` bump.
+
+### Changed
+- `APIC collection complete` carries `elapsed`, the collection time of
+  the fabric. `batch completed` and `batch completed with failures`
+  carry `elapsed`, the time of the whole batch run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+
 ## [0.4.0] - 2026-11-15
 
 Logical paths, vPC and pods; L3Out external connectivity (external
@@ -458,6 +471,7 @@ changes are listed below with their module-tag context.
   empty falls back to `topSystem.state` field.
 
 [Unreleased]: ../../../../CHANGELOG.md
+[0.4.1]: ../../../../CHANGELOG.md#0161---2026-12-10
 [0.4.0]: ../../../../CHANGELOG.md#0120---2026-11-15
 [0.3.0]: ../../../../CHANGELOG.md#0110---2026-11-14
 [0.2.0]: ../../../../CHANGELOG.md#080---2026-09-01

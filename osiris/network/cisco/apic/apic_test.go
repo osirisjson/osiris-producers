@@ -838,3 +838,18 @@ func TestCollect_CDPToUnemittedNodeIsUnresolved(t *testing.T) {
 		t.Errorf("cdpAdjEp unresolved = %v, want 1", u)
 	}
 }
+
+// TestCollect_LogsElapsed checks that the end-of-collection log line
+// carries the collection time as a machine-readable duration.
+func TestCollect_LogsElapsed(t *testing.T) {
+	ts := fixtureServer(t)
+	defer ts.Close()
+
+	producer, ctx := newTestProducer(t, ts, "minimal")
+	rec, logger := testharness.NewLogRecorder()
+	ctx.Logger = logger
+	if _, err := producer.Collect(ctx); err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	rec.AssertDuration(t, "APIC collection complete", "elapsed")
+}
