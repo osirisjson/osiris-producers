@@ -58,3 +58,15 @@ type fakeTB struct {
 func (f *fakeTB) Helper()               {}
 func (f *fakeTB) Errorf(string, ...any) { f.failed = true }
 func (f *fakeTB) Fatalf(string, ...any) { f.failed = true }
+
+func TestLogRecorderRecordsUndecodable(t *testing.T) {
+	rec, _ := NewLogRecorder()
+	if _, err := rec.Write([]byte("not json\n")); err != nil {
+		t.Fatal(err)
+	}
+	ft := &fakeTB{TB: t}
+	rec.Records(ft)
+	if !ft.failed {
+		t.Error("Records did not report an undecodable record")
+	}
+}
