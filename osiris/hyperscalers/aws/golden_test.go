@@ -24,10 +24,12 @@ package aws
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.osirisjson.org/producers/pkg/osirismeta"
 	"go.osirisjson.org/producers/pkg/sdk"
@@ -255,5 +257,57 @@ func TestS3UnverifiedSettings(t *testing.T) {
 	}
 	if denied["unverified_settings"] == nil {
 		t.Error("denied bucket has no unverified_settings")
+	}
+}
+
+// TestBuildDocument_LogsElapsed checks that the end-of-collection log
+// line carries the time since Collect started as a machine-readable
+// duration and that it is still present (zero) when buildDocument runs
+// without Collect.
+func TestBuildDocument_LogsElapsed(t *testing.T) {
+	for _, started := range []bool{true, false} {
+		cfg := &Config{SafeFailureMode: sdk.FailClosed, Purpose: osirismeta.PurposeDocumentation.String()}
+		p := NewProducer(AccountTarget{AccountName: "TEST-ACCOUNT", Environment: "test"}, "eu-west-1", cfg)
+		if started {
+			p.start = time.Now()
+		}
+		rec, logger := testharness.NewLogRecorder()
+		ctx := testharness.NewTestContext(t, testharness.WithClock(fixedClock))
+		ctx.Logger = logger
+		data := loadRegionData(t, "core-vpc")
+		if _, err := p.buildDocument(ctx, data, false, nil, completeOutcomes(data)); err != nil {
+			t.Fatalf("buildDocument: %v", err)
+		}
+		rec.AssertDuration(t, "AWS collection complete", "elapsed")
+	}
+}
+
+// TestBuildDocument_NoDuplicateLogAttributes checks that the
+// end-of-collection line does not repeat the profile and region the
+// caller already put on the logger.
+func TestBuildDocument_NoDuplicateLogAttributes(t *testing.T) {
+	var buf bytes.Buffer
+	cfg := &Config{SafeFailureMode: sdk.FailClosed, Purpose: osirismeta.PurposeDocumentation.String()}
+	p := NewProducer(AccountTarget{Profile: "test", AccountName: "TEST-ACCOUNT", Environment: "test"}, "eu-west-1", cfg)
+	ctx := testharness.NewTestContext(t, testharness.WithClock(fixedClock))
+	ctx.Logger = slog.New(slog.NewTextHandler(&buf, nil)).With("profile", "test", "region", "eu-west-1")
+	data := loadRegionData(t, "core-vpc")
+	if _, err := p.buildDocument(ctx, data, false, nil, completeOutcomes(data)); err != nil {
+		t.Fatalf("buildDocument: %v", err)
+	}
+	var found bool
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if !strings.Contains(line, `msg="AWS collection complete"`) {
+			continue
+		}
+		found = true
+		for _, key := range []string{" profile=", " region="} {
+			if n := strings.Count(line, key); n != 1 {
+				t.Errorf("%s appears %d times: %s", strings.TrimSpace(key), n, line)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no AWS collection complete line")
 	}
 }

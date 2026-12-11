@@ -21,6 +21,24 @@ the release-level index of which producers shipped under each tag.
 
 ---
 
+## [0.2.1] - 2026-12-10
+
+Log-only release, the run log reports elapsed time.
+Emitted OSIRIS JSON documents are identical to `0.2.0` apart from the
+`metadata.generator.version` bump.
+
+### Changed
+- `AWS collection complete` carries `elapsed`, the collection time of
+  the account and region. `batch completed` and `batch completed with
+  issues` carry `elapsed`, the time of the whole batch run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+
+### Fixed
+- `collecting AWS region data` and `AWS collection complete` no longer
+  repeat `profile` and `region`. Every line of a region collection
+  carries them once, single-target runs included.
+
 ## [0.2.0] - 2026-11-27
 
 ### Security
@@ -468,6 +486,7 @@ the release-level index of which producers shipped under each tag.
 
 
 [Unreleased]: ../../../CHANGELOG.md
+[0.2.1]: ../../../CHANGELOG.md#0161---2026-12-10
 [0.2.0]: ../../../CHANGELOG.md#0140---2026-11-27
 [0.1.1]: ../../../CHANGELOG.md#011---2026-06-24
 [0.1.0]: ../../../CHANGELOG.md#010---2026-06-22

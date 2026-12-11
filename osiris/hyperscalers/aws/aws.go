@@ -45,7 +45,7 @@ var errSessionExpired = errors.New("AWS session expired")
 
 const (
 	generatorName    = "osirisjson-producer-aws"
-	generatorVersion = "0.2.0"
+	generatorVersion = "0.2.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/hyperscalers/amazon-aws/"
 )
 
@@ -56,7 +56,8 @@ type Producer struct {
 	region string
 	client *Client // injectable for dev testing.
 
-	verifiedAccountID string // set only after STS verification succeeds.
+	verifiedAccountID string    // set only after STS verification succeeds.
+	start             time.Time // when Collect started, for the elapsed log attribute.
 }
 
 // NewProducer creates an AWS producer for the given target and region.
@@ -64,8 +65,11 @@ func NewProducer(target AccountTarget, region string, cfg *Config) *Producer {
 	return &Producer{target: target, region: region, cfg: cfg}
 }
 
-// Collect queries AWS via the SDK and builds an OSIRIS JSOM document.
+// Collect queries AWS via the SDK and builds an OSIRIS JSON document.
+// The caller tags ctx.Logger with the profile and region of the run,
+// so the log lines of Collect do not repeat them.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
+	p.start = time.Now()
 	client := p.client
 	if client == nil {
 		var err error
@@ -77,10 +81,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		client.expectedAccountID = p.target.AccountID
 	}
 
-	ctx.Logger.Info("collecting AWS region data",
-		"region", p.region,
-		"profile", p.target.Profile,
-	)
+	ctx.Logger.Info("collecting AWS region data")
 
 	includeGlobals := p.region == GlobalRegion
 	data, err := client.Collect(includeGlobals)
@@ -540,15 +541,25 @@ func (p *Producer) buildDocument(ctx *sdk.Context, data *RegionData, includeGlob
 	}
 
 	ctx.Logger.Info("AWS collection complete",
-		"region", region,
 		"account", accountID,
 		"purpose", purpose.String(),
 		"resources", len(doc.Topology.Resources),
 		"connections", len(doc.Topology.Connections),
 		"groups", len(doc.Topology.Groups),
+		slog.Duration("elapsed", p.elapsed()),
 	)
 
 	return doc, nil
+}
+
+// elapsed returns the time since Collect started, rounded to the
+// millisecond. buildDocument runs without Collect in tests, where no
+// start is recorded and the result is zero.
+func (p *Producer) elapsed() time.Duration {
+	if p.start.IsZero() {
+		return 0
+	}
+	return time.Since(p.start).Round(time.Millisecond)
 }
 
 // CollectedAccountID returns the STS-verified account ID of the last
@@ -610,7 +621,7 @@ func runSingle(cfg *Config) error {
 	for _, region := range regions {
 		producer := NewProducer(target, region, cfg)
 		ctx := newSDKContext(cfg)
-		ctx.Logger = logger.With("region", region)
+		ctx.Logger = logger.With("profile", target.Profile, "region", region)
 
 		doc, err := producer.Collect(ctx)
 		if err != nil {
@@ -732,6 +743,7 @@ func initiateSSOLogin(profile string, logger *slog.Logger) error {
 // runBatch executes batch collection across multiple accounts and
 // regions.
 func runBatch(cfg *Config, logger *slog.Logger) error {
+	start := time.Now()
 	logger.Info("starting batch collection",
 		"targets", len(cfg.Targets),
 		"output", cfg.OutputDir,
@@ -885,9 +897,10 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 			"succeeded", succeeded,
 			"failed", failed,
 			"expired_profiles", len(expiredProfiles),
+			slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
 		)
 	} else {
-		logger.Info("batch completed", "succeeded", succeeded)
+		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	}
 
 	return nil
