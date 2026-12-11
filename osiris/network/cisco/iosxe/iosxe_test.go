@@ -675,3 +675,15 @@ func TestCollect_Identity(t *testing.T) {
 		t.Errorf("IDs changed with the target alias:\n%s\n%s", a, b)
 	}
 }
+
+// TestCollect_LogsElapsed checks that the end-of-collection log line
+// carries the collection time as a machine-readable duration.
+func TestCollect_LogsElapsed(t *testing.T) {
+	producer, ctx := newTestProducer(t, "minimal")
+	rec, logger := testharness.NewLogRecorder()
+	ctx.Logger = logger
+	if _, err := producer.Collect(ctx); err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	rec.AssertDuration(t, "IOS-XE collection complete", "elapsed")
+}

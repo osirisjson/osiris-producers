@@ -25,6 +25,19 @@ the release-level index of which producers shipped under each tag.
 
 ---
 
+## [0.2.1] - 2026-12-10
+
+Log-only release, the run log reports elapsed time for pipeline
+dashboards and CI. Emitted OSIRIS JSON documents are identical to
+`0.2.0` apart from the `metadata.generator.version` bump.
+
+### Changed
+- `IOS-XE collection complete` carries `elapsed`, the collection time
+  of the device. `batch completed` and `batch completed with failures`
+  carry `elapsed`, the time of the whole batch run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+
 ## [0.2.0] - 2026-11-12
 
 ### Security
@@ -316,5 +329,6 @@ are listed below with their module-tag context.
 - Output filename convention changed to `cisco-iosxe-<timestamp>-<hostname>.json`.
 
 [Unreleased]: ../../../../CHANGELOG.md
+[0.2.1]: ../../../../CHANGELOG.md#0161---2026-12-10
 [0.2.0]: ../../../../CHANGELOG.md#0100---2026-11-12
 [0.1.0]: ../../../../CHANGELOG.md#010---2026-03-21

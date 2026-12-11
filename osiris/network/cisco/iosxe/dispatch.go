@@ -104,6 +104,7 @@ func runSingle(cfg *Config) error {
 // (see run.OutputPath). A single target's failure is logged and
 // skipped; only a fully failed run (succeeded == 0) is fatal.
 func runBatch(cfg *Config) error {
+	start := time.Now()
 	logger := defaultLogger()
 
 	if err := os.MkdirAll(cfg.OutputDir, outputDirMode); err != nil {
@@ -159,9 +160,9 @@ func runBatch(cfg *Config) error {
 		return fmt.Errorf("all %d targets failed", failed)
 	}
 	if failed > 0 {
-		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed)
+		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	} else {
-		logger.Info("batch completed", "succeeded", succeeded)
+		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	}
 	return nil
 }
