@@ -30,7 +30,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-cisco-catalyst-sdwan-manager"
-	generatorVersion = "0.2.0"
+	generatorVersion = "0.2.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/network/cisco"
 )
 
@@ -103,6 +103,7 @@ func runExport(cfg *Config) error {
 // export is runExport after client construction: login when the API is
 // a *Client, collect, build and publish. now is the run timestamp.
 func export(api managerAPI, cfg *Config, logger *slog.Logger, now time.Time) error {
+	start := time.Now()
 	if c, ok := api.(*Client); ok {
 		if err := c.Login(cfg.Username, cfg.Password); err != nil {
 			return fmt.Errorf("SD-WAN Manager authentication failed: %w", err)
@@ -165,10 +166,10 @@ func export(api managerAPI, cfg *Config, logger *slog.Logger, now time.Time) err
 		if cfg.RequireComplete {
 			return fmt.Errorf("--require-complete: %d of %d document(s) partial: %s", len(incomplete), len(col.sites), strings.Join(incomplete, ", "))
 		}
-		logger.Warn("export complete with partial documents", "written", succeeded, "partial", len(incomplete), "output_dir", outputDir)
+		logger.Warn("export complete with partial documents", "written", succeeded, "partial", len(incomplete), "output_dir", outputDir, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 		return nil
 	}
-	logger.Info("export complete", "succeeded", succeeded, "output_dir", outputDir)
+	logger.Info("export complete", "succeeded", succeeded, "output_dir", outputDir, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	return nil
 }
 

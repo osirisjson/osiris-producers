@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"go.osirisjson.org/producers/pkg/sdk"
+	"go.osirisjson.org/producers/pkg/testharness"
 )
 
 // fakeAPI is an in-memory managerAPI. Per-device maps are keyed by
@@ -350,4 +351,30 @@ func readDoc(t *testing.T, p string) map[string]any {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// TestExport_LogsElapsed checks that the run line carries the run time
+// as a machine-readable duration, for a complete and a partial run.
+func TestExport_LogsElapsed(t *testing.T) {
+	tests := []struct {
+		name    string
+		partial bool
+		msg     string
+	}{
+		{"complete", false, "export complete"},
+		{"partial", true, "export complete with partial documents"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := twoSiteFake()
+			if tt.partial {
+				f.peersErr = map[string]error{"192.0.2.12": denied("/dataservice/device/omp/peers")}
+			}
+			rec, logger := testharness.NewLogRecorder()
+			if err := export(f, testConfig(t), logger, fixedRun); err != nil {
+				t.Fatal(err)
+			}
+			rec.AssertDuration(t, tt.msg, "elapsed")
+		})
+	}
 }
