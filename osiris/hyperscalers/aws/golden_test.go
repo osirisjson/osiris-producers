@@ -311,3 +311,29 @@ func TestBuildDocument_NoDuplicateLogAttributes(t *testing.T) {
 		t.Fatal("no AWS collection complete line")
 	}
 }
+
+// TestLogBatchEnd checks that the batch outcome line carries the run
+// time as a machine-readable duration and that a failed target or an
+// expired profile turns it into the issues line.
+func TestLogBatchEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		failed  int
+		expired int
+		msg     string
+	}{
+		{"clean", 0, 0, "batch completed"},
+		{"failures", 1, 0, "batch completed with issues"},
+		{"expired profiles", 0, 1, "batch completed with issues"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec, logger := testharness.NewLogRecorder()
+			logBatchEnd(logger, time.Now(), 2, tt.failed, tt.expired)
+			if got := len(rec.Records(t)); got != 1 {
+				t.Fatalf("records = %d, want 1", got)
+			}
+			rec.AssertDuration(t, tt.msg, "elapsed")
+		})
+	}
+}

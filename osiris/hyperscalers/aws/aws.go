@@ -892,18 +892,26 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 		return fmt.Errorf("all %d targets failed", failed)
 	}
 
-	if failed > 0 || len(expiredProfiles) > 0 {
+	logBatchEnd(logger, start, succeeded, failed, len(expiredProfiles))
+
+	return nil
+}
+
+// logBatchEnd logs the batch outcome line with the target counts and
+// the run time since start, as a warning when any target failed or any
+// profile had an expired session.
+func logBatchEnd(logger *slog.Logger, start time.Time, succeeded, failed, expired int) {
+	elapsed := slog.Duration("elapsed", time.Since(start).Round(time.Millisecond))
+	if failed > 0 || expired > 0 {
 		logger.Warn("batch completed with issues",
 			"succeeded", succeeded,
 			"failed", failed,
-			"expired_profiles", len(expiredProfiles),
-			slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
+			"expired_profiles", expired,
+			elapsed,
 		)
-	} else {
-		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
+		return
 	}
-
-	return nil
+	logger.Info("batch completed", "succeeded", succeeded, elapsed)
 }
 
 // perRegionServices is the list of AWS service families collected in
