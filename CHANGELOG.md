@@ -40,6 +40,28 @@ OSIRIS JSON core schema itself, see the [OSIRIS JSON Repository](https://github.
 
 ---
 
+## [0.16.1] - 2026-12-10
+
+Every OSIRIS JSON producer reports elapsed time in its run log (stderr)
+useful for OSIRIS JSON consumers, pipeline dashboards or CI: on each
+per-target end-of-collection line and on the end-of-run line.
+Emitted OSIRIS JSON documents are unchanged apart from the
+`metadata.generator.version` bump.
+
+| Producer | Behavior version |
+|----------|------------------|
+| Amazon Web Services OSIRIS JSON producer | [0.2.1](osiris/hyperscalers/aws/CHANGELOG.md#021---2026-12-10) |
+| Microsoft Azure OSIRIS JSON producer | [0.7.1](osiris/hyperscalers/azure/CHANGELOG.md#071---2026-12-10) |
+| Cisco APIC OSIRIS JSON producer | [0.4.1](osiris/network/cisco/apic/CHANGELOG.md#041---2026-12-10) |
+| Cisco IOS-XE OSIRIS JSON producer | [0.2.1](osiris/network/cisco/iosxe/CHANGELOG.md#021---2026-12-10) |
+| Cisco NX-OS OSIRIS JSON producer | [0.2.2](osiris/network/cisco/nxos/CHANGELOG.md#022---2026-12-10) |
+| Cisco Catalyst SD-WAN Manager OSIRIS JSON producer | [0.2.1](osiris/network/cisco/catalyst-sd-wan-manager/CHANGELOG.md#021---2026-12-10) |
+| HPE Aruba Networking Central OSIRIS JSON producer | [0.2.1](osiris/network/hpe/arubacentral/CHANGELOG.md#021---2026-12-10) |
+
+### Added
+- `pkg/testharness`: `LogRecorder` captures the slog records a producer
+  writes as JSON, so a test can check the attributes of a log event.
+
 ## [0.16.0] - 2026-12-08
 
 The Microsoft Azure OSIRIS JSON producer behavior version 0.7.0: native
@@ -1122,7 +1144,8 @@ Initial SDK release. No producers shipped under this tag.
 - Removed empty `common/` stubs (replaced by `pkg/sdk/`).
 - Updated `.gitignore` for Go.
 
-[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/osirisjson/osiris-producers/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/osirisjson/osiris-producers/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/osirisjson/osiris-producers/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/osirisjson/osiris-producers/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/osirisjson/osiris-producers/compare/v0.13.0...v0.14.0
