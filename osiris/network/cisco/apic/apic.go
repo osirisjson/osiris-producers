@@ -32,7 +32,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-cisco-apic"
-	generatorVersion = "0.4.0"
+	generatorVersion = "0.4.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/network/cisco"
 )
 
@@ -45,6 +45,7 @@ type Producer struct {
 
 // Collect queries the APIC and builds an OSIRIS JSON document.
 func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
+	start := time.Now()
 	reqCtx := p.ctx
 	if reqCtx == nil {
 		reqCtx = context.Background()
@@ -413,6 +414,7 @@ func (p *Producer) Collect(ctx *sdk.Context) (*sdk.Document, error) {
 		"connections", len(doc.Topology.Connections),
 		"groups", len(doc.Topology.Groups),
 		"coverage", coverageSummary,
+		slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)),
 	)
 
 	return doc, nil
@@ -567,6 +569,7 @@ func runSingle(cfg *Config) error {
 // (see run.OutputPath). A single target's failure is logged and
 // skipped; only a fully failed run (succeeded == 0) is fatal.
 func runBatch(cfg *Config) error {
+	start := time.Now()
 	logger := defaultLogger()
 
 	if err := os.MkdirAll(cfg.OutputDir, 0755); err != nil {
@@ -618,9 +621,9 @@ func runBatch(cfg *Config) error {
 		return fmt.Errorf("all %d targets failed", failed)
 	}
 	if failed > 0 {
-		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed)
+		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	} else {
-		logger.Info("batch completed", "succeeded", succeeded)
+		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	}
 	return nil
 }
