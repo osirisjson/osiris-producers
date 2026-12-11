@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go.osirisjson.org/producers/osiris/network/cisco/run"
 	"go.osirisjson.org/producers/pkg/sdk"
@@ -1625,4 +1626,28 @@ func TestCollect_LogsElapsed(t *testing.T) {
 		t.Fatalf("Collect failed: %v", err)
 	}
 	rec.AssertDuration(t, "NX-OS collection complete", "elapsed")
+}
+
+// TestLogBatchEnd checks that the batch outcome line carries the run
+// time as a machine-readable duration and that a failed target turns it
+// into the failure line.
+func TestLogBatchEnd(t *testing.T) {
+	tests := []struct {
+		name   string
+		failed int
+		msg    string
+	}{
+		{"clean", 0, "batch completed"},
+		{"failures", 1, "batch completed with failures"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec, logger := testharness.NewLogRecorder()
+			logBatchEnd(logger, time.Now(), 2, tt.failed)
+			if got := len(rec.Records(t)); got != 1 {
+				t.Fatalf("records = %d, want 1", got)
+			}
+			rec.AssertDuration(t, tt.msg, "elapsed")
+		})
+	}
 }

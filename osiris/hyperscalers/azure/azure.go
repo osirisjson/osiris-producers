@@ -1164,13 +1164,20 @@ func runBatch(cfg *Config, logger *slog.Logger) error {
 		return fmt.Errorf("all %d targets failed", failed)
 	}
 
-	if failed > 0 {
-		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
-	} else {
-		logger.Info("batch completed", "succeeded", succeeded, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
-	}
+	logBatchEnd(logger, start, succeeded, failed)
 
 	return nil
+}
+
+// logBatchEnd logs the batch outcome line with the target counts and
+// the run time since start, as a warning when any target failed.
+func logBatchEnd(logger *slog.Logger, start time.Time, succeeded, failed int) {
+	elapsed := slog.Duration("elapsed", time.Since(start).Round(time.Millisecond))
+	if failed > 0 {
+		logger.Warn("batch completed with failures", "succeeded", succeeded, "failed", failed, elapsed)
+		return
+	}
+	logger.Info("batch completed", "succeeded", succeeded, elapsed)
 }
 
 func runTemplate(args []string) error {
