@@ -24,6 +24,19 @@ the release-level index of which producers shipped under each tag.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+Log-only release, the run log reports elapsed time for pipeline.
+Emitted OSIRIS JSON documents are identical to `0.2.0` apart from the
+`metadata.generator.version` bump.
+
+### Changed
+- `site collected`, `site collected partially` and `site failed` carry
+  `elapsed`, the time of that site from collection to publication.
+  `export finished` carries `elapsed`, the time of the whole run.
+  `elapsed` is a slog duration rounded to the millisecond: text output
+  such as `elapsed=1m19.378s`, nanoseconds as a number in JSON.
+
 ## [0.2.0] - 2026-12-02
 
 Correctness, security and interoperability release: the existing
@@ -526,5 +539,6 @@ Initial HPE Aruba Networking Central producer release.
   account-scoped, not subscription-scoped.
 
 [Unreleased]: ../../../../CHANGELOG.md
+[0.2.1]: ../../../../CHANGELOG.md#0161---2026-12-10
 [0.2.0]: ../../../../CHANGELOG.md#0150---2026-12-02
 [0.1.0]: ../../../../CHANGELOG.md#064---2026-07-23

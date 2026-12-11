@@ -43,7 +43,7 @@ import (
 
 const (
 	generatorName    = "osirisjson-producer-hpe-arubacentral"
-	generatorVersion = "0.2.0"
+	generatorVersion = "0.2.1"
 	generatorURL     = "https://docs.osirisjson.org/osiris-producers/network/hpe"
 )
 
@@ -120,6 +120,7 @@ func Run(args []string) error {
 // publication failed, or when a site was partial and RequireComplete is
 // set.
 func runExport(ctx context.Context, cfg *Config, client *Client, logger *slog.Logger, clock func() time.Time) error {
+	start := time.Now()
 	outputDir := cfg.OutputDir
 	if abs, err := filepath.Abs(outputDir); err == nil {
 		outputDir = abs
@@ -132,6 +133,7 @@ func runExport(ctx context.Context, cfg *Config, client *Client, logger *slog.Lo
 	var failed, partial []string
 	for _, site := range cfg.Sites {
 		log := logger.With("site", site.Name)
+		siteStart := time.Now()
 		if ctx.Err() != nil {
 			failed = append(failed, fmt.Sprintf("%s (run canceled)", site.Name))
 			continue
@@ -152,19 +154,19 @@ func runExport(ctx context.Context, cfg *Config, client *Client, logger *slog.Lo
 		}
 		switch outcome {
 		case outcomeFailed:
-			log.Error("site failed", "reason", reason)
+			log.Error("site failed", "reason", reason, slog.Duration("elapsed", time.Since(siteStart).Round(time.Millisecond)))
 			failed = append(failed, fmt.Sprintf("%s (%s)", site.Name, reason))
 		case outcomePartial:
-			log.Warn("site collected partially", "incomplete_endpoints", res.incompleteEndpoints(), "omitted", len(res.omissionList()))
+			log.Warn("site collected partially", "incomplete_endpoints", res.incompleteEndpoints(), "omitted", len(res.omissionList()), slog.Duration("elapsed", time.Since(siteStart).Round(time.Millisecond)))
 			partial = append(partial, site.Name)
 		default:
-			log.Info("site collected", "outcome", outcome)
+			log.Info("site collected", "outcome", outcome, slog.Duration("elapsed", time.Since(siteStart).Round(time.Millisecond)))
 		}
 	}
 	for k, s := range client.requestStats() {
 		logger.Debug("requests", "endpoint", k, "requests", s.Requests, "retries", s.Retries)
 	}
-	logger.Info("export finished", "sites", len(cfg.Sites), "failed", len(failed), "partial", len(partial), "output_dir", outputDir)
+	logger.Info("export finished", "sites", len(cfg.Sites), "failed", len(failed), "partial", len(partial), "output_dir", outputDir, slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	switch {
 	case len(failed) > 0:
 		return fmt.Errorf("%d of %d site(s) failed: %s", len(failed), len(cfg.Sites), strings.Join(failed, "; "))

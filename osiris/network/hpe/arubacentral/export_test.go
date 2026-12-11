@@ -25,11 +25,17 @@ import (
 
 func fixtureExport(t *testing.T, scenario string, sites []SiteRef, requireComplete bool, out string) error {
 	t.Helper()
+	return fixtureExportLog(t, scenario, sites, requireComplete, out, slog.New(slog.NewTextHandler(io.Discard, nil)))
+}
+
+// fixtureExportLog is fixtureExport writing the run log to logger.
+func fixtureExportLog(t *testing.T, scenario string, sites []SiteRef, requireComplete bool, out string, logger *slog.Logger) error {
+	t.Helper()
 	api := &fixtureAPI{t: t, dir: filepath.Join(goldenRoot, scenario, "api")}
 	client := testClient(api)
 	cfg := &Config{Purpose: "documentation", SafeFailureMode: sdk.FailClosed, OutputDir: out, Sites: sites, RequireComplete: requireComplete}
 	clock := func() time.Time { return testharness.FixedTestTime }
-	return runExport(context.Background(), cfg, client, slog.New(slog.NewTextHandler(io.Discard, nil)), clock)
+	return runExport(context.Background(), cfg, client, logger, clock)
 }
 
 // outputFiles lists the file names in out, sorted.
@@ -103,5 +109,19 @@ func TestRunExportRequireComplete(t *testing.T) {
 	}
 	if files := outputFiles(t, out); len(files) != 1 {
 		t.Errorf("partial document not published: %v", files)
+	}
+}
+
+// TestRunExportLogsElapsed checks that every per-site outcome line
+// (complete, partial and failed) and the run line carry the elapsed
+// time as a machine-readable duration.
+func TestRunExportLogsElapsed(t *testing.T) {
+	rec, logger := testharness.NewLogRecorder()
+	sites := []SiteRef{{ID: "1002", Name: "BRANCH-00"}, {ID: "1001", Name: "MXP"}, {ID: "9999", Name: "FACTORY-00"}}
+	if err := fixtureExportLog(t, "lab_campus", sites, false, t.TempDir(), logger); err == nil {
+		t.Fatal("a failed site did not fail the run")
+	}
+	for _, msg := range []string{"site collected", "site collected partially", "site failed", "export finished"} {
+		rec.AssertDuration(t, msg, "elapsed")
 	}
 }
