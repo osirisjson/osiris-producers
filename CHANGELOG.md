@@ -40,6 +40,25 @@ OSIRIS JSON core schema itself, see the [OSIRIS JSON Repository](https://github.
 
 ---
 
+## [Unreleased]
+
+No OSIRIS JSON producer behavior version changes. Emitted OSIRIS JSON
+documents are unchanged.
+
+### Changed
+- `scripts/validate_golden.sh` and the `Golden documents` workflow
+  validate with the `osirisjson` command of the OSIRIS JSON SDK
+  (`go.osirisjson.org/sdk`), pinned to `v0.3.0`, instead of the
+  deprecated npm package `@osirisjson/cli`. The script needs Go and no
+  longer needs Node.js.
+- `scripts/validate_golden.sh`: a golden file that cannot be validated,
+  a missing search directory and `--profile` without a value exit with
+  status 2.
+
+### Removed
+- `scripts/validate_golden.sh`: `OSIRIS_CLI_VERSION`, replaced by
+  `OSIRISJSON_VERSION` (default `v0.3.0`).
+
 ## [0.16.1] - 2026-12-10
 
 Every OSIRIS JSON producer reports elapsed time in its run log (stderr)
