@@ -1,8 +1,9 @@
 # OSIRIS JSON golden document validation.
 #
 # Validates every expected golden document under testdata/ against the
-# canonical OSIRIS JSON CLI at the strict profile, with the CLI release
-# pinned so a new CLI version cannot change the gate unreviewed.
+# osirisjson command of the OSIRIS JSON SDK at the strict profile, with
+# the SDK release pinned so a new version cannot change the gate
+# unreviewed.
 # The Go tests (sonarqube.yml) prove the OSIRIS JSON producers emit
 # these exact bytes; this job proves those bytes are valid OSIRIS JSON.
 name: Golden documents
@@ -34,7 +35,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      # No cache: the cache key is shared with the workflows that build
+      # this module, and this job would save it without their modules.
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
       - name: Validate golden documents
         env:
-          OSIRIS_CLI_VERSION: "0.1.0"
+          OSIRISJSON_VERSION: "v0.3.0"
         run: ./scripts/validate_golden.sh --profile strict testdata

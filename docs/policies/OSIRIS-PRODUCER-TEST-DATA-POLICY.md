@@ -5,7 +5,7 @@
 | Authors   | Tia Zanella [skhell](https://github.com/skhell) |
 | Revision  | 1.0.0-DRAFT.1 |
 | Creation date      | 16 November 2026 |
-| Last revision date | 16 November 2026 |
+| Last revision date | 26 December 2026 |
 | Status    | Draft |
 | Document ID | OSIRIS-PR-TDP-1.0 |
 | Document URI | Pending publication |
@@ -1019,7 +1019,7 @@ The current canonical validation command, matching the pin in the
 [golden workflow](../../.github/workflows/golden.yml), is:
 
 ```bash
-OSIRIS_CLI_VERSION=0.1.0 ./scripts/validate_golden.sh --profile strict testdata
+OSIRISJSON_VERSION=v0.3.0 ./scripts/validate_golden.sh --profile strict testdata
 ```
 
 Use the workflow's reviewed pin if it changes. Tool installation **MAY**
