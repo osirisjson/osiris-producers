@@ -6,9 +6,9 @@
 // generation, a document builder, normalization utilities and
 // factory functions.
 //
-// The SDK MUST NOT import, embed or link against @osirisjson/core
-// (TypeScript/NPM). Validation is done via the canonical CLI as an
-// external process in CI.
+// The SDK MUST NOT import, embed or link against the validation engine
+// of the OSIRIS JSON SDK (go.osirisjson.org/sdk). Validation is done
+// with the osirisjson command as an external process in CI.
 //
 // For the OSIRIS JSON Producer SDK reference see [OSIRIS-ADG-PR-SDK-1.0].
 //

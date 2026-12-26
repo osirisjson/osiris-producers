@@ -4,8 +4,7 @@
 | Authors   | Tia Zanella [skhell](https://github.com/skhell) |
 | Revision  | 1.0.0-DRAFT |
 | Creation date      | 16 February 2026 |
-| Last revision date | 18 February 2026 |
-| Status    | Draft |
+| Last revision date | 26 December 2026 |
 | Document ID | OSIRIS-ADG-PR-SDK-1.0 |
 | Document URI | [OSIRIS-ADG-PR-SDK-1.0](https://github.com/osirisjson/osiris-producers/tree/main/docs/guidelines/v1.0/OSIRIS-PRODUCER-SDK.md) |
 | Document Name | OSIRIS JSON Architecture Producer SDK Internals |
@@ -22,7 +21,7 @@
     - [1.1.1 The producer interface](#111-the-producer-interface)
     - [1.1.2 The context struct](#112-the-context-struct)
   - [1.2 Shared context (logging, environment, configuration)](#12-shared-context-logging-environment-configuration)
-  - [1.3 Relationship to @osirisjson/core (dev-dependency only constraint)](#13-relationship-to-osirisjsoncore-dev-dependency-only-constraint)
+  - [1.3 Relationship to the OSIRIS JSON SDK (dev-dependency only constraint)](#13-relationship-to-the-osiris-json-sdk-dev-dependency-only-constraint)
 - [2 Developer utilities](#2-developer-utilities)
   - [2.1 Identity hashing and naming helpers](#21-identity-hashing-and-naming-helpers)
     - [2.1.1 Collision handling](#211-collision-handling)
@@ -47,7 +46,7 @@ The Go producer SDK (`pkg/sdk` within `osiris-producers`) provides foundational 
 > [!NOTE]
 > Back-reference: Ecosystem boundaries and dependency rules are defined in [OSIRIS-ADG-1.0](https://github.com/osirisjson/osiris/tree/main/docs/guidelines/v1.0/OSIRIS-ARCHITECTURE.md).  
 > The producer mapping contract (identity, normalization, redaction, emission) is defined in [OSIRIS-ADG-PR-1.0](https://github.com/osirisjson/osiris/tree/main/docs/guidelines/v1.0/OSIRIS-PRODUCER-GUIDELINES.md).  
-> All `V-*` diagnostic codes are owned by the canonical validation engine (`@osirisjson/core`). The SDK **MUST NOT** emit or interpret validation diagnostics.
+> All `V-*` diagnostic codes are owned by the canonical validation engine, the OSIRIS JSON SDK (`go.osirisjson.org/sdk`). The producer SDK **MUST NOT** emit or interpret validation diagnostics.
 
 ---
 
@@ -98,7 +97,7 @@ The SDK defines a minimal `Logger` interface and a `ProducerConfig` struct. Prod
 
 |Logging|Configuration|
 |---|---|
-| Operational messages go to `stderr` via `ctx.Logger`. The OSIRIS document goes to `stdout` (or a configured output path). Producers **MUST NOT** write diagnostics in the `V-*` code format; diagnostic codes are owned by `@osirisjson/core`. | `ProducerConfig` carries common fields (output path, profile hint, scope filters, detail level, redaction mode). Vendor-specific fields (endpoint URLs, credential paths, SSH options) are defined by each producer as an embedded struct extending `ProducerConfig`. The SDK provides `EnvOrDefault(key, fallback)` for safe environment variable lookups. |
+| Operational messages go to `stderr` via `ctx.Logger`. The OSIRIS document goes to `stdout` (or a configured output path). Producers **MUST NOT** write diagnostics in the `V-*` code format; diagnostic codes are owned by the OSIRIS JSON SDK (`go.osirisjson.org/sdk`). | `ProducerConfig` carries common fields (output path, profile hint, scope filters, detail level, redaction mode). Vendor-specific fields (endpoint URLs, credential paths, SSH options) are defined by each producer as an embedded struct extending `ProducerConfig`. The SDK provides `EnvOrDefault(key, fallback)` for safe environment variable lookups. |
 
 **Safe failure behavior modes aligned to OSIRIS-ADG-PR-1.0 section 3.3:**
 - `fail-closed` **recommended default**: when a secret is detected, the producer **MUST** halt emission for the affected resource **or** fail the entire run (producer policy).  
@@ -111,19 +110,19 @@ The SDK defines a minimal `Logger` interface and a `ProducerConfig` struct. Prod
 
 ---
 
-## 1.3 Relationship to @osirisjson/core (dev-dependency only constraint)
-The Go producer SDK **MUST NOT** import, embed or link against `@osirisjson/core` (TypeScript/NPM). This is a hard architectural boundary established in [OSIRIS-ADG-1.0](https://github.com/osirisjson/osiris/tree/main/docs/guidelines/v1.0/OSIRIS-ARCHITECTURE.md) section 2.4.1.
+## 1.3 Relationship to the OSIRIS JSON SDK (dev-dependency only constraint)
+The Go producer SDK **MUST NOT** import, embed or link against the validation engine of the OSIRIS JSON SDK (`go.osirisjson.org/sdk`). This is a hard architectural boundary established in [OSIRIS-ADG-1.0](https://github.com/osirisjson/osiris/tree/main/docs/guidelines/v1.0/OSIRIS-ARCHITECTURE.md) section 2.4.1.
 
 | What the SDK does | What the SDK does NOT |
 |---|---|
 | Assembles structurally valid OSIRIS JSON using typed Go structs that mirror the [osiris.schema.json](https://osirisjson.org/schema/v1.0/osiris.schema.json) | Run schema validation, semantic checks or domain rules |
 | Provides deterministic ID generation following the normative algorithms in [OSIRIS-ADG-PR-1.0](https://github.com/osirisjson/osiris/tree/main/docs/guidelines/v1.0/OSIRIS-PRODUCER-GUIDELINES.md) section 2.2 | Emit `V-*` diagnostic codes or interpret validation severity |
-| Ships golden-file test helpers that invoke `@osirisjson/cli` as an external process in CI | Depend on `@osirisjson/core` as a library at build time or runtime |
+| Ships golden-file test helpers that invoke `osirisjson` as an external process in CI | Depend on the OSIRIS JSON SDK as a library at build time or runtime |
 
 **CI validation pattern:**
 ```bash
 # Producers validate output via the canonical CLI (external process, not a library import)
-npx @osirisjson/cli validate --profile strict output.json
+osirisjson validate --profile strict output.json
 ```
 
 ---
@@ -414,13 +413,13 @@ func AssertGolden(t *testing.T, got *Document, goldenPath string)
 Run tests normally to see diffs. If the diff is intentional, run `OSIRIS_UPDATE_GOLDEN=1 go test ./...` to overwrite golden files, then review and commit with a change reason.
 
 **CI canonical validation:**
-Golden files are validated in CI via `@osirisjson/cli` (which uses the canonical engine `@osirisjson/core`) as an external step. The SDK ships `scripts/validate-golden.sh` that invokes the canonical CLI:
+Golden files are validated in CI with the `osirisjson` command of the OSIRIS JSON SDK (`go.osirisjson.org/sdk`) as an external step. The repository ships `scripts/validate_golden.sh`, which installs a pinned release of the command into a temporary directory and runs it on every golden file:
 
 ```bash
-npx @osirisjson/cli validate --profile strict testdata/**/golden.json
+./scripts/validate_golden.sh --profile strict testdata
 ```
 
-This ensures every golden file passes all three validation levels through the canonical engine without embedding `@osirisjson/core` as a Go dependency.
+This checks every golden file at all three validation levels through the canonical engine without adding the OSIRIS JSON SDK to `go.mod`. Level 3 reports advice (warnings and info findings) that does not fail the check.
 
 **Determinism check:**
 The test harness provides `AssertDeterministic` which runs `Collect` twice with the same mocked input and asserts byte-identical JSON output. This catches non-deterministic ID generation, unstable map iteration, or inconsistent timestamp handling.

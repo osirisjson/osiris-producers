@@ -111,7 +111,7 @@ Please include in your PR description:
 - [ ] `go vet ./...` pass clean
 - [ ] `go build ./...` pass clean
 - [ ] `go test ./...` pass clean including the `TDP_INCLUDE_UNTRACKED=1 go test -count=1 ./internal/policies/testdatapolicy` [test data policy](docs/policies/OSIRIS-PRODUCER-TEST-DATA-POLICY.md) check on every example address, name and credential I added
-- [ ] `./scripts/validate_golden.sh`: all golden documents pass clean the canonical CLI at the strict profile.
+- [ ] `./scripts/validate_golden.sh`: all golden documents pass the `osirisjson` command of the [OSIRIS JSON SDK](https://github.com/osirisjson/osiris-sdk) at the strict profile.
 
 ---
 

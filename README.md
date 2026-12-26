@@ -142,8 +142,8 @@ flowchart TD
         J["OSIRIS JSON Document<br/>Portable point-in-time infrastructure snapshot"]
     end
     
-    subgraph VA ["The OSIRIS JSON Toolbox"]
-        V["Validation toolbox<br/>Three-level validation"]
+    subgraph VA ["The OSIRIS JSON SDK"]
+        V["osirisjson<br/>Three-level validation"]
     end
     
     subgraph OC ["The OSIRIS JSON Consumers"]
