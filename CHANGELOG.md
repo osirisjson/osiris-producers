@@ -40,10 +40,21 @@ OSIRIS JSON core schema itself, see the [OSIRIS JSON Repository](https://github.
 
 ---
 
-## [Unreleased]
+## [0.16.2] - 2026-12-26
 
-No OSIRIS JSON producer behavior version changes. Emitted OSIRIS JSON
-documents are unchanged.
+Golden documents are validated with the [OSIRIS JSON SDK](https://github.com/osirisjson/osiris-sdk)
+instead of the deprecated npm package. No OSIRIS JSON Producer's emitted
+documents or behavior version changed.
+
+| Producer | Behavior version |
+|----------|------------------|
+| Amazon Web Services OSIRIS JSON producer | 0.2.1 (no change) |
+| Microsoft Azure OSIRIS JSON producer | 0.7.1 (no change) |
+| Cisco APIC OSIRIS JSON producer | 0.4.1 (no change) |
+| Cisco IOS-XE OSIRIS JSON producer | 0.2.1 (no change) |
+| Cisco NX-OS OSIRIS JSON producer | 0.2.2 (no change) |
+| Cisco Catalyst SD-WAN Manager OSIRIS JSON producer | 0.2.1 (no change) |
+| HPE Aruba Networking Central OSIRIS JSON producer | 0.2.1 (no change) |
 
 ### Changed
 - `scripts/validate_golden.sh` and the `Golden documents` workflow
